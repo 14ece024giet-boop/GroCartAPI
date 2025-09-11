@@ -27,7 +27,7 @@ namespace GroCartAPI.Controllers
             await _authService.SendOtpAsync(request.PhoneNumber);
                     var response = new ApiResponse<object>(
                success: true,
-               message: "OTP sent successfully"
+               message: "OTP sent successfully"  
            );
             return Ok(response);
         }
