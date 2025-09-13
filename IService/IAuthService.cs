@@ -1,8 +1,13 @@
-﻿namespace GroCartAPI.IService
+﻿using GroCartAPI.Models;
+
+namespace GroCartAPI.IService
 {
     public interface IAuthService
     {
+        Task RegisterUserAsync(RegisterUserRequest request);
         Task SendOtpAsync(string phoneNumber);
-        Task<string> VerifyOtpAsync(string phoneNumber, string otp);
+        Task<TokenResponseDto> VerifyOtpAsync(string phoneNumber, string otp);
+        Task LogoutAsync(string refreshToken);  
+
     }
 }
