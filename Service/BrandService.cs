@@ -23,9 +23,13 @@ namespace GroCartAPI.Service
             return await _brandRepository.GetBrandByIdAsync(brandId);
         }
 
-        public async Task<Brand> CreateBrandAsync(Brand brand)
+        public async Task<BrandCreateDto> CreateBrandAsync(BrandCreateDto brand)
         {
-            await _brandRepository.AddBrandAsync(brand);
+            var newBrand = new Brand()
+            {
+                Name = brand.Name,
+            };
+            await _brandRepository.AddBrandAsync(newBrand);
             await _brandRepository.SaveChangesAsync();
             return brand;
         }

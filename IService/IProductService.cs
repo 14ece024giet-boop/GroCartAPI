@@ -5,10 +5,13 @@ namespace GroCartAPI.IService
 {
     public interface IProductService
     {
-        Task<Product> CreateProductAsync(Product product);
+        Task<HomeScreenResponseDto> GetHomeScreenDataAsync();
+        Task<ProductCreateDto> CreateProductAsync(ProductCreateDto product);
         Task<Product> UpdateProductAsync(Product product);
         Task<bool> DeleteProductAsync(int productId);
-        Task<IEnumerable<Product>> GetAllProductsAsync();
-        Task<Product> GetProductByIdAsync(int productId);
+        Task<IEnumerable<ProductResponseDto>> GetAllProductsAsync();
+        Task<ProductDetailsDTO> GetProductByIdAsync(int productId);
+        Task<IEnumerable<ProductListItemDto>> GetBestSellingProductsAsync();
+        Task<IEnumerable<ProductListItemDto>> GetExclusiveProductsAsync();
     }
 }

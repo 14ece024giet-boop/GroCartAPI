@@ -6,7 +6,7 @@ namespace GroCartAPI.IService
     {
         Task<IEnumerable<Brand>> GetAllBrandsAsync();
         Task<Brand> GetBrandByIdAsync(int brandId);
-        Task<Brand> CreateBrandAsync(Brand brand);
+        Task<BrandCreateDto> CreateBrandAsync(BrandCreateDto brand);
         Task<Brand> UpdateBrandAsync(Brand brand);
         Task<bool> DeleteBrandAsync(int brandId);
     }

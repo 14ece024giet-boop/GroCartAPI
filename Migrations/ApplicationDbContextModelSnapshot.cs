@@ -213,6 +213,61 @@ namespace GroCartAPI.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.Order", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("OrderDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Orders");
+                });
+
+            modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.OrderItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("OrderItems");
+                });
+
             modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.Product", b =>
                 {
                     b.Property<int>("Id")
@@ -240,6 +295,12 @@ namespace GroCartAPI.Migrations
                     b.Property<string>("ImageUrl")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsBestSelling")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsExclusive")
+                        .HasColumnType("bit");
 
                     b.Property<decimal>("Price")
                         .HasColumnType("decimal(18,2)");
@@ -424,6 +485,25 @@ namespace GroCartAPI.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.OrderItem", b =>
+                {
+                    b.HasOne("GroCartAPI.Models.ProCatBranOrdAddPay.Order", "Order")
+                        .WithMany("OrderItems")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GroCartAPI.Models.ProCatBranOrdAddPay.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.Product", b =>
                 {
                     b.HasOne("GroCartAPI.Models.ProCatBranOrdAddPay.Brand", "Brand")
@@ -512,6 +592,11 @@ namespace GroCartAPI.Migrations
             modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.Category", b =>
                 {
                     b.Navigation("Products");
+                });
+
+            modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.Order", b =>
+                {
+                    b.Navigation("OrderItems");
                 });
 #pragma warning restore 612, 618
         }

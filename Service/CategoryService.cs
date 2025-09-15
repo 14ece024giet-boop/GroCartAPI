@@ -23,9 +23,13 @@ namespace GroCartAPI.Service
             return await _categoryRepository.GetCategoryByIdAsync(categoryId);
         }
 
-        public async Task<Category> CreateCategoryAsync(Category category)
+        public async Task<CategoryCreateDto> CreateCategoryAsync(CategoryCreateDto category)
         {
-            await _categoryRepository.AddCategoryAsync(category);
+            var newCategory = new Category()
+            {
+                Name = category.Name,
+            };
+            await _categoryRepository.AddCategoryAsync(newCategory);
             await _categoryRepository.SaveChangesAsync();
             return category;
         }

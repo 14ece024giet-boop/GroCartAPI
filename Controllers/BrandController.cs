@@ -51,12 +51,12 @@ namespace GroCartAPI.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> CreateBrand([FromBody] Brand brand)
+        public async Task<IActionResult> CreateBrand([FromBody] BrandCreateDto brand)
         {
             try
             {
                 var created = await _brandService.CreateBrandAsync(brand);
-                return Ok(new ApiResponse<Brand>(true, "Brand created successfully.", created));
+                return Ok(new ApiResponse<BrandCreateDto>(true, "Brand created successfully.", created));
             }
             catch (Exception ex)
             {

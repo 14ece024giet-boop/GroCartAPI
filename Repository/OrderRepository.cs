@@ -18,11 +18,7 @@ namespace GroCartAPI.Repository
         {
             await _context.Orders.AddAsync(order);
         }
-        public async Task AddOrderAsync(Order order)
-        {
-            await _context.Orders.AddAsync(order);
-        }
-
+       
         public async Task<Order> GetOrderByIdAsync(int orderId)
         {
             return await _context.Orders

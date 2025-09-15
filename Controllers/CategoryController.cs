@@ -52,12 +52,12 @@ namespace GroCartAPI.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> CreateCategory([FromBody] Category category)
+        public async Task<IActionResult> CreateCategory([FromBody] CategoryCreateDto category)
         {
             try
             {
                 var created = await _categoryService.CreateCategoryAsync(category);
-                return Ok(new ApiResponse<Category>(true, "Category created successfully.", created));
+                return Ok(new ApiResponse<CategoryCreateDto>(true, "Category created successfully.", created));
             }
             catch (Exception ex)
             {

@@ -6,7 +6,7 @@ namespace GroCartAPI.IService
     {
         Task<IEnumerable<Category>> GetAllCategoriesAsync();
         Task<Category> GetCategoryByIdAsync(int categoryId);
-        Task<Category> CreateCategoryAsync(Category category);
+        Task<CategoryCreateDto> CreateCategoryAsync(CategoryCreateDto category);
         Task<Category> UpdateCategoryAsync(Category category);
         Task<bool> DeleteCategoryAsync(int categoryId);
     }

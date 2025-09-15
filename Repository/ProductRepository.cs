@@ -47,6 +47,42 @@ namespace GroCartAPI.Repository
             _dbContext.Products.Remove(product);
         }
 
+        public async Task<IEnumerable<ProductListItemDto>> GetBestSellingProductsAsync()
+        {
+            // Example query to get products marked as best selling
+            return await _dbContext.Products
+                .Where(p => p.IsBestSelling)
+                .Select(p => new ProductListItemDto
+                {
+                    Id = p.Id,
+                    Title = p.Title,
+                    ImageUrl = p.ImageUrl,
+                    Price = p.Price,
+                    DiscountPrice = p.DiscountPrice,
+                    Quantity = 1, // default or from product data
+                    ProductFeature = "Best Selling Product",
+                    UnitSize = p.UnitSize,
+                }).ToListAsync();
+        }
+
+
+        public async Task<IEnumerable<ProductListItemDto>> GetExclusiveProductsAsync()
+        {
+            // Example query for exclusive products
+            return await _dbContext.Products
+                .Where(p => p.IsExclusive)
+                .Select(p => new ProductListItemDto
+                {
+                    Id = p.Id,
+                    Title = p.Title,
+                    ImageUrl = p.ImageUrl,
+                    Price = p.Price,
+                    DiscountPrice = p.DiscountPrice,
+                    Quantity = 1,
+                    ProductFeature = "Exclusive Product",
+                    UnitSize = p.UnitSize,
+                }).ToListAsync();
+        }
         public async Task SaveChangesAsync()
         {
             await _dbContext.SaveChangesAsync();
