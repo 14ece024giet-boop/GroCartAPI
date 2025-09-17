@@ -11,5 +11,6 @@ namespace GroCartAPI.IService
 
         Task<Order> PlaceOrderFromBasketAsync(PlaceOrderRequest request);
         Task UpdateOrderStatusAsync(int orderId, OrderStatus newStatus);
+        Task<OrderResponseDto> PlaceOrderAsync(CreateOrderRequestDto request, string userId);
     }
 }

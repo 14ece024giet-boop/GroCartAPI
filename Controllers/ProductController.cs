@@ -14,10 +14,12 @@ namespace GroCartAPI.Controllers
     public class ProductController : ControllerBase
     {
         private readonly IProductService _productService;
+        private readonly ICheckoutService _checkoutService;
 
-        public ProductController(IProductService productService)
+        public ProductController(IProductService productService , ICheckoutService checkoutService)
         {
             _productService = productService;
+            _checkoutService = checkoutService;
         }
 
 
@@ -234,6 +236,30 @@ namespace GroCartAPI.Controllers
                 );
                 return StatusCode(StatusCodes.Status500InternalServerError, response);
             }
+        }
+
+        [HttpPost("get-by-ids")]
+        public async Task<IActionResult> GetProductsByIds([FromBody] GetProductsByIdsRequestDto request)
+        {
+            if (request?.Ids == null || request.Ids.Count == 0)
+            {
+                return BadRequest(new ApiResponse<string>(false, "No product IDs provided", null));
+            }
+
+            var products = await _productService.GetProductsByIdsAsync(request.Ids);
+            return Ok(new ApiResponse<List<ProductListItemDto>>(true, "Products fetched", products));
+        }
+
+        [HttpPost("summary")]
+        public async Task<IActionResult> GetCheckoutSummary([FromBody] CheckoutSummaryRequestDto request)
+        {
+            if (request == null || request.CartItems == null || !request.CartItems.Any())
+            {
+                return BadRequest(new ApiResponse<CheckoutSummaryDto>(false, "Cart items are required", null));
+            }
+
+            var summary = await _checkoutService.CalculateSummaryAsync(request);
+            return Ok(new ApiResponse<CheckoutSummaryDto>(true, "Summary calculated", summary));
         }
     }
 }

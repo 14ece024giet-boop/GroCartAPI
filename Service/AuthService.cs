@@ -68,7 +68,7 @@ namespace GroCartAPI.Service
 
         public async Task<TokenResponseDto> VerifyOtpAsync(string phoneNumber, string otp)
         {
-            var isValid = await _otpService.VerifyOtpAsync(phoneNumber, otp);
+            //var isValid = await _otpService.VerifyOtpAsync(phoneNumber, otp);
             //if (!isValid) throw new UnauthorizedAccessException();
 
             // Get user by phone number

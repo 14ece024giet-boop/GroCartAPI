@@ -1,8 +1,10 @@
 ﻿using GroCartAPI.IService;
 using GroCartAPI.Models;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace GroCartAPI.Controllers
 {
@@ -67,6 +69,18 @@ namespace GroCartAPI.Controllers
                 return StatusCode(StatusCodes.Status500InternalServerError,
                     new ApiResponse<object>(false, $"Failed to update order status: {ex.Message}"));
             }
+        }
+
+        [Authorize]
+        [HttpPost("place-order")]
+        public async Task<IActionResult> PlaceOrder([FromBody] CreateOrderRequestDto request)
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (userId == null) return Unauthorized();
+
+            var response = await _orderService.PlaceOrderAsync(request, userId);
+
+            return Ok(new { success = true, data = response });
         }
     }
 }

@@ -83,6 +83,51 @@ namespace GroCartAPI.Repository
                     UnitSize = p.UnitSize,
                 }).ToListAsync();
         }
+
+        public async Task<List<ProductListItemDto>> GetProductsByIdsAsync(List<int> ids)
+        {
+            return await _dbContext.Products
+                .Include(p => p.Category)
+                .Include(p => p.Brand)
+                .Where(p => ids.Contains(p.Id))
+                .Select(p => new ProductListItemDto
+                {
+                    Id = p.Id,
+                    Title = p.Title,
+                    ImageUrl = p.ImageUrl,
+                    Price = p.Price,
+                    DiscountPrice = p.DiscountPrice,
+                    UnitSize = p.UnitSize,
+                })
+                .ToListAsync();
+        }
+
+        public async Task<decimal> GetDiscountAmountAsync(string couponCode, decimal currentSubtotal)
+        {
+            if (string.IsNullOrEmpty(couponCode))
+                return 0m;
+
+            // Example logic: lookup coupon, check if valid, compute discount
+            var coupon = await _dbContext.Coupons
+                .FirstOrDefaultAsync(c => c.Code == couponCode && c.IsActive);
+
+            if (coupon == null)
+                return 0m;
+
+            // Suppose coupon has property DiscountPercentage
+            return currentSubtotal * (coupon.DiscountPercentage / 100m);
+        }
+
+        public Task<decimal> GetDeliveryFeeAsync(string deliveryType)
+        {
+            // Example: flat fee logic
+            decimal fee = 0m;
+            if (deliveryType?.ToLower() == "delivery")
+            {
+                fee = 5m; // flat rate, or computed by distance, etc
+            }
+            return Task.FromResult(fee);
+        }
         public async Task SaveChangesAsync()
         {
             await _dbContext.SaveChangesAsync();

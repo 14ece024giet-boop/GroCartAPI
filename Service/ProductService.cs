@@ -141,12 +141,17 @@ namespace GroCartAPI.Service
             return true;
         }
 
-       public async Task<IEnumerable<ProductListItemDto>> GetBestSellingProductsAsync()
+        public async Task<List<ProductListItemDto>> GetProductsByIdsAsync(List<int> ids)
+        {
+            return await _productRepository.GetProductsByIdsAsync(ids);
+        }
+        public async Task<IEnumerable<ProductListItemDto>> GetBestSellingProductsAsync()
         {
            return await GetBestSellingProducts();
         }
 
-      public async  Task<IEnumerable<ProductListItemDto>> GetExclusiveProductsAsync()
+
+        public async  Task<IEnumerable<ProductListItemDto>> GetExclusiveProductsAsync()
         {
             return await GetExclusiveProducts();
            

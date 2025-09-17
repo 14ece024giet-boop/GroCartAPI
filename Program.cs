@@ -1,13 +1,14 @@
 using GroCartAPI.Database;
+using GroCartAPI.Extensions;
 using GroCartAPI.Helper;
 using GroCartAPI.IRepository;
 using GroCartAPI.IService;
 using GroCartAPI.Repository;
 using GroCartAPI.Service;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc; // Add this using directive
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Microsoft.AspNetCore.Mvc; // Add this using directive
 using Newtonsoft.Json; // Add this using directive
 
 var builder = WebApplication.CreateBuilder(args);
@@ -56,6 +57,13 @@ builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 
+builder.Services.AddScoped<ICheckoutService, CheckoutService>();
+builder.Services.AddScoped<IDeliveryPointAddressService, DeliveryPointAddressService>();
+builder.Services.AddScoped<IUserAddressService, UserAddressService>();
+builder.Services.AddScoped<IDeliveryPointAddressRepository, DeliveryPointAddressRepository>();
+builder.Services.AddScoped<IUserAddressRepository, UserAddressRepository>();
+
+builder.Services.AddJwtAuthentication(builder.Configuration);
 
 builder.Services.AddCors(options =>
 {

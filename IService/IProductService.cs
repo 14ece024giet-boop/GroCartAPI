@@ -13,5 +13,7 @@ namespace GroCartAPI.IService
         Task<ProductDetailsDTO> GetProductByIdAsync(int productId);
         Task<IEnumerable<ProductListItemDto>> GetBestSellingProductsAsync();
         Task<IEnumerable<ProductListItemDto>> GetExclusiveProductsAsync();
+        Task<List<ProductListItemDto>> GetProductsByIdsAsync(List<int> ids);
+
     }
 }
