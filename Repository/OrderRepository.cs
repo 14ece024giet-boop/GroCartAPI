@@ -1,30 +1,80 @@
 ﻿using GroCartAPI.Database;
 using GroCartAPI.IRepository;
+using GroCartAPI.IService;
+using GroCartAPI.Migrations;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
+using GroCartAPI.Utility.StaticClass;
 using Microsoft.EntityFrameworkCore;
+using QRCoder;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace GroCartAPI.Repository
 {
     public class OrderRepository : IOrderRepository
     {
         private readonly ApplicationDbContext _context;
+        private readonly IAuthService _authService;
 
-        public OrderRepository(ApplicationDbContext context)
+        public OrderRepository(ApplicationDbContext context , IAuthService authService)
         {
             _context = context;
+            _authService = authService;
         }
 
         public async Task AddOrderAsync(Order order)
         {
-            await _context.Orders.AddAsync(order);
+            try
+            {
+                // Save order first to generate Id
+                await _context.Orders.AddAsync(order);
+                await _context.SaveChangesAsync();
+
+                // Encrypt order ID
+                string encryptedOrderId = CryptoHelper.EncryptString(order.Id.ToString());
+
+                // Generate QR code image base64 string
+                string qrCodeBase64 = GenerateQRCodeBase64(encryptedOrderId);
+
+                // Save QR code to order entity
+                order.OrderQRCode = qrCodeBase64;
+
+                // Update order with QR code and save changes
+                _context.Orders.Update(order);
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error saving order: {ex.Message}");
+                // Consider throwing or logging properly
+            }
         }
-       
+
+
         public async Task<Order> GetOrderByIdAsync(int orderId)
         {
             return await _context.Orders
                 .Include(o => o.OrderItems)
                 .ThenInclude(i => i.Product)
                 .FirstOrDefaultAsync(o => o.Id == orderId);
+        }
+
+        public async Task<Order> GetOrderDetailsWithDeliveryAsync(int orderId)
+        {
+            var order = await _context.Orders
+        .Include(o => o.UserAddress)
+            .ThenInclude(ua => ua.User)
+        .Include(o => o.UserAddress)
+            .ThenInclude(ua => ua.DeliveryPointAddress)
+        .Include(o => o.OrderItems)
+            .ThenInclude(oi => oi.Product)
+        .FirstOrDefaultAsync(o => o.Id == orderId);
+
+            if (order == null)
+                return null;
+            return order;
+
         }
 
         public async Task<IEnumerable<Order>> GetOrdersByUserIdAsync(string userId)
@@ -35,9 +85,28 @@ namespace GroCartAPI.Repository
                 .ThenInclude(i => i.Product)
                 .ToListAsync();
         }
+
         public async Task SaveChangesAsync()
         {
             await _context.SaveChangesAsync();
+        }
+
+        public async Task<Order> UpdateOrderAsync(Order order)
+        {
+            _context.Update(order);
+           await  SaveChangesAsync();
+            return order;
+        }
+
+
+
+
+        private string GenerateQRCodeBase64(string input)
+        {
+            using QRCodeGenerator qrGenerator = new();
+            using QRCodeData qrCodeData = qrGenerator.CreateQrCode(input, QRCodeGenerator.ECCLevel.Q);
+            using Base64QRCode qrCode = new(qrCodeData);
+            return qrCode.GetGraphic(20); // Returns base64 PNG string
         }
     }
 }

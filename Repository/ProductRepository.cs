@@ -55,7 +55,7 @@ namespace GroCartAPI.Repository
                 .Select(p => new ProductListItemDto
                 {
                     Id = p.Id,
-                    Title = p.Title,
+                    Name = p.Name,
                     ImageUrl = p.ImageUrl,
                     Price = p.Price,
                     DiscountPrice = p.DiscountPrice,
@@ -74,7 +74,7 @@ namespace GroCartAPI.Repository
                 .Select(p => new ProductListItemDto
                 {
                     Id = p.Id,
-                    Title = p.Title,
+                    Name = p.Name,
                     ImageUrl = p.ImageUrl,
                     Price = p.Price,
                     DiscountPrice = p.DiscountPrice,
@@ -93,7 +93,7 @@ namespace GroCartAPI.Repository
                 .Select(p => new ProductListItemDto
                 {
                     Id = p.Id,
-                    Title = p.Title,
+                    Name = p.Name,
                     ImageUrl = p.ImageUrl,
                     Price = p.Price,
                     DiscountPrice = p.DiscountPrice,

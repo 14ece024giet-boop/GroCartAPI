@@ -1,3 +1,5 @@
+using FirebaseAdmin;
+using Google.Apis.Auth.OAuth2;
 using GroCartAPI.Database;
 using GroCartAPI.Extensions;
 using GroCartAPI.Helper;
@@ -63,7 +65,15 @@ builder.Services.AddScoped<IUserAddressService, UserAddressService>();
 builder.Services.AddScoped<IDeliveryPointAddressRepository, DeliveryPointAddressRepository>();
 builder.Services.AddScoped<IUserAddressRepository, UserAddressRepository>();
 
+builder.Services.AddScoped<IDeliveryService, DeliveryService>();
+
 builder.Services.AddJwtAuthentication(builder.Configuration);
+
+FirebaseApp.Create(new AppOptions()
+{
+    Credential = GoogleCredential.FromFile("firebaseKey.json"),
+    //C:\Users\ajitc\source\repos\GroCartAPI\grocart - d3f58 - firebase - adminsdk - fbsvc - 2374985188.json
+});
 
 builder.Services.AddCors(options =>
 {

@@ -1,5 +1,6 @@
 ﻿using GroCartAPI.Models.Constants;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
+using Microsoft.AspNetCore.Mvc;
 
 namespace GroCartAPI.IService
 {
@@ -12,5 +13,12 @@ namespace GroCartAPI.IService
         Task<Order> PlaceOrderFromBasketAsync(PlaceOrderRequest request);
         Task UpdateOrderStatusAsync(int orderId, OrderStatus newStatus);
         Task<OrderResponseDto> PlaceOrderAsync(CreateOrderRequestDto request, string userId);
+        Task<Order> MarkOrderAsShippedAsync(int orderId);
+        Task<Order> GenerateOtpForOrderAsync(int orderId);
+        Task<bool> VerifyOtp(int orderId, string otp);
+        Task<bool> ResendOtp(int orderId);
+        Task<string> UploadImageAsync(IFormFile file, string fileName );
+        Task<Order> UpdateOrderAsync(Order order);
+
     }
 }

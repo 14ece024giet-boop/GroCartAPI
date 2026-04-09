@@ -10,7 +10,7 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
         public int Id { get; set; }
 
         [Required]
-        public string Title { get; set; }
+        public string Name { get; set; }
 
         public string ImageUrl { get; set; }
 

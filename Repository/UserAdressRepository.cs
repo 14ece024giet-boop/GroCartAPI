@@ -14,12 +14,15 @@ namespace GroCartAPI.Repository
             _context = context;
         }
 
-        public async Task<UserAddress> GetByIdAsync(string id)
+      
+           public async Task<UserAddress?> GetByIdAsync(string id)
         {
             return await _context.UserAddresses
                 .Include(ua => ua.DeliveryPointAddress)
+                .Include(ua => ua.User)
                 .FirstOrDefaultAsync(ua => ua.UserId == id);
         }
+        
 
 
         public async Task<IEnumerable<UserAddress>> GetByUserAsync(string userId)

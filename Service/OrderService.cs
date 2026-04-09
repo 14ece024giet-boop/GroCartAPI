@@ -1,7 +1,11 @@
-﻿using GroCartAPI.IRepository;
+﻿using CloudinaryDotNet;
+using CloudinaryDotNet.Actions;
+using GroCartAPI.IRepository;
 using GroCartAPI.IService;
+using GroCartAPI.Models;
 using GroCartAPI.Models.Constants;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
+using Microsoft.AspNetCore.Mvc;
 
 namespace GroCartAPI.Service
 {
@@ -12,13 +16,29 @@ namespace GroCartAPI.Service
         private readonly IBasketRepository _basketRepo;
         private readonly ICheckoutService _checkoutService;
         private readonly IUserAddressService _userAddressService;
-        public OrderService(IOrderRepository orderRepository, IProductRepository productRepository , IBasketRepository basketRepo , ICheckoutService checkoutService , IUserAddressService userAddressService)
+        private readonly Cloudinary _cloudinary;
+        public OrderService(IOrderRepository orderRepository,
+            IProductRepository productRepository,
+            IBasketRepository basketRepo,
+            ICheckoutService checkoutService,
+            IUserAddressService userAddressService,
+            IConfiguration configuration
+            )
+        
         {
             _orderRepository = orderRepository;
             _productRepository = productRepository;
             _basketRepo = basketRepo;
             _checkoutService = checkoutService;
             _userAddressService = userAddressService;
+
+            var account = new Account(
+               configuration["Cloudinary:CloudName"],
+               configuration["Cloudinary:ApiKey"],
+               configuration["Cloudinary:ApiSecret"]
+                );
+
+            _cloudinary = new Cloudinary(account);
         }
         public async Task<Order> CreateOrderAsync(string userId, List<OrderItemRequest> items)
         {
@@ -54,12 +74,10 @@ namespace GroCartAPI.Service
 
             return order;
         }
-
         public async Task<Order> GetOrderByIdAsync(int orderId)
         {
             return await _orderRepository.GetOrderByIdAsync(orderId);
         }
-
         public async Task<IEnumerable<Order>> GetUserOrdersAsync(string userId)
         {
             return await _orderRepository.GetOrdersByUserIdAsync(userId);
@@ -73,7 +91,7 @@ namespace GroCartAPI.Service
             var order = new Order
             {
                 UserId = request.UserId,
-                Status = Models.Constants.OrderStatus.Pending,
+                Status = Models.Constants.OrderStatus.StoreConfirmation,
                 OrderItems = new List<OrderItem>()
             };
 
@@ -103,7 +121,6 @@ namespace GroCartAPI.Service
 
             return order;
         }
-
         public async Task UpdateOrderStatusAsync(int orderId, OrderStatus newStatus)
         {
             var order = await _orderRepository.GetOrderByIdAsync(orderId);
@@ -121,7 +138,7 @@ namespace GroCartAPI.Service
         public async Task<OrderResponseDto> PlaceOrderAsync(CreateOrderRequestDto request, string userId)
         {
             var userAddress = await _userAddressService.GetAddressByIdAsync(userId);
-            if (userAddress == null || userAddress.UserId != userId)
+            if (userAddress == null)
                 throw new Exception("Invalid address");
 
             var summaryRequest = new CheckoutSummaryRequestDto
@@ -158,41 +175,104 @@ namespace GroCartAPI.Service
                 TotalAmount = summary.GrandTotal,
                 CouponCode = request.CouponCode,
                 DeliveryType = request.DeliveryType,
-                UserAddressId = request.UserAddressId,
-                Status = OrderStatus.Pending,
+                UserAddressId = request.DeliveryPointId,
+                Status = OrderStatus.StoreConfirmation,
                 OrderItems = orderItems
             };
 
             await _orderRepository.AddOrderAsync(order);
 
             // QR Code generation
-            var qrCodeUrl = GenerateOrderQRCode(order);
+           
 
             return new OrderResponseDto
             {
-                OrderId = order.Id,
-                QRCodeUrl = qrCodeUrl
+                //OrderId = order.Id,
+                QRCodeUrl = order.OrderQRCode
             };
             }
+        public async Task<Order> GenerateOtpForOrderAsync(int orderId)
+        {
+            var order = await _orderRepository.GetOrderByIdAsync(orderId);
+            if (order == null)
+                throw new Exception("Order not found");
 
+            if (order.Status != OrderStatus.OnTheWay)
+                throw new InvalidOperationException("OTP can only be generated for orders out for delivery");
+
+            order.OtpExpiresAt = DateTime.UtcNow.AddMinutes(10);
+            order.OtpVerified = false;
+            order.OtpAttempts = 0;
+
+            var updatedOrder = await _orderRepository.UpdateOrderAsync(order);
+           
+
+            return updatedOrder;
+        }
         private bool IsValidTransition(OrderStatus current, OrderStatus next)
         {
             return current switch
             {
-                OrderStatus.Pending => next == OrderStatus.Paid || next == OrderStatus.Cancelled,
-                OrderStatus.Paid => next == OrderStatus.Shipped || next == OrderStatus.Cancelled,
-                OrderStatus.Shipped => next == OrderStatus.Delivered,
-                OrderStatus.Delivered => false, // Cannot go forward
-                OrderStatus.Cancelled => false, // Cannot go forward
-                _ => false
+                OrderStatus.StoreConfirmation => next == OrderStatus.Paid || next == OrderStatus.CanceledByStore,
+                OrderStatus.Paid => next == OrderStatus.OnTheWay || next == OrderStatus.CanceledByStore,
+                OrderStatus.OnTheWay => next == OrderStatus.OnTheWay,
+             
             };
         }
-
-        private string GenerateOrderQRCode(Order order)
+   
+        public async Task<Order> MarkOrderAsShippedAsync(int orderId)
         {
-            // Generate QR code (e.g., using QRCoder or any other lib)
-            // Return as base64 or URL
-            return $"https://yourdomain.com/order/qr/{order.Id}";
+            var order = await _orderRepository.GetOrderByIdAsync(orderId);
+            if (order == null)
+                throw new Exception("Order not found");
+
+            if (order.Status != OrderStatus.StoreConfirmation)
+                throw new InvalidOperationException("Only confirmed orders can be marked as shipped");
+
+            // ✅ Mark as shipped
+            order.Status = OrderStatus.StoreConfirmation;
+
+            // ✅ Generate OTP
+            //order.OtpCode = GenerateOtp();
+            order.OtpExpiresAt = DateTime.UtcNow.AddMinutes(10);
+            order.OtpVerified = false;
+            order.OtpAttempts = 0;
+
+            var updateOrder = await _orderRepository.UpdateOrderAsync(order);
+
+            return updateOrder;
+            
+        }
+
+        public Task<bool> VerifyOtp(int orderId, string otp)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<bool> ResendOtp(int orderId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public async Task<string> UploadImageAsync(IFormFile file, string fileName)
+        {
+            await using var stream = file.OpenReadStream();
+
+            var uploadParams = new ImageUploadParams
+            {
+                File = new FileDescription(fileName, stream),
+                PublicId = $"orders/{fileName}",
+                Overwrite = true,
+                Folder = "orders"
+            };
+
+            var uploadResult = await _cloudinary.UploadAsync(uploadParams);
+            return uploadResult.SecureUrl.ToString();
+        }
+
+        public async Task<Order> UpdateOrderAsync(Order order)
+        {
+          return await  _orderRepository.UpdateOrderAsync(order);
         }
     }
 }

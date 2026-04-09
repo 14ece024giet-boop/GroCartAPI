@@ -1,0 +1,13 @@
+{
+  "type": "service_account",
+  "project_id": "grocart-d3f58",
+  "private_key_id": "2374985188c1b70d2fc3d3a41b4962e67b1cdd35",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDB/Kx3OpayJsbt\nDwKQgq4QgZjhGpg3UbY8jL/zf+sFKVBZFw4t8X2qHmOI/Wl88QwlMxkU7D3x0F/Z\n4DdfhbyIo/9WfrMlWO/zqb9g3iJwo5Yk/04bhtxX88TGtikesxp2ci5qJ+a0mXGX\nI/p7UmNf/SLDfHvF4x477GlU297tuHlt+kAjsDxVS3nADy4nwl0GARhLImWVhhlR\nnS5JsLVuTA3Y4yjg/UD/yswAqoEOzxX5yftBbVTby7lDuKlQ+YDna8xyE5QqMxkf\n4XdWMD45KbPGhYxR5jDgjnArU3hBX/KGDuPVS6Cht9SHZztNenBWQfqGBk3cXUIe\nWenoVI7bAgMBAAECggEANhU7giw3+mg8OrheFysP23M+S7gN6xJhc+Ur2Pf3bqNz\njrsSTXXP+r9pMbaxE8/ienaSDhbFOGdHaeeMmJmhFBlg5V0Cli2DDJRtUlTsFipN\ngHgbbyo8wVqpqFr+ANyfSpmP3jHMrNpA5In32i0AnrDk4cqReXzWH4/MWAfK0cyJ\npMn0YgmAaAYQqB7AnrQtKNdcAlYX85ycu5IC/PGftmL8KNp6o9DJ/xWtOiXSP0LR\npoTTOz6AeIIZ7qKgrzj/CHH7QN/s1E65REZadtU9drRXT6OuYfvud6SRDxOCrJky\nih/yN44cy8Z+Zvz7jq9OERrf1BaYVV8P/4z5vDdiKQKBgQDurj+IiciaP4A1DzcG\nalPoVnCYuDCZpI5h/3467QF/mGMTPsBjeJ0qD58A4G9ECvL7tMnFjOkllPqPpxt1\nPwsBSNh1McjCougyW0YzIOpRVCi2FZx8v6Q8CbfIAhOs03JEOF3t6SiDPKuSJAEb\n2QE9xit8d1d2eyzQnGG6fPf4EwKBgQDQEDFJ+RxF2eB4pci2PQR6tdHuaVLfw4lT\nkx76U3pJ+eFZbhj/pZjQuW9id4240GzELMTyfKbS1vIxrcFskGX+azfqvu1c62nm\nRUfl9hL8D+akrh2GOGFgYsH+t+oENspWIqvHYNJ/jLHUnsWM59yvcXQw8SKUUvEN\njWqva5H3GQKBgHu5L43jfm0Wxaq7fFaC/4PMawl/URITzwrVmeWJveEaaSEswiXN\n/Ao1lsKplIO8+T+o837IEIM+urOEeCNKzrWXwTze1aavM5YG4ljWkyAddA0PHtM7\ntDK7Bt1S1kgcQ3tBjM8qsal15aoXp8t7rb0L4LbgViJAr3Zj2fUFmrSpAoGACeR7\nM3UwrvGJBrN7M477I4p5jMhdNF5rrRmVo3lMmy/SUxo0/hK1jVcDwL7Gcj8WrM0k\nIBNlKyklIs+MHslO0CXw5qxlRMG8q0IoBPsKNAndgX710Gfl2VtYte+wpLqmLCpB\n2Jz15TKfUeiqo+RyTbUrPRh5+GtpIqfSpryKmCECgYEA6x1zwmxMC0clFQ1CqxDa\nUtysf+EOeZ55o8ajxlEWe/xsIfrLdak/bZ9RgLHb2lyRRx2lwszADrNCQS8A+ndz\nUYbqlBdFdUwJAu3x/JUNNfJHmI57pPHhoLuZploWO5ZTzNuF75RXl77v0skdRQVN\nGbMXrp3EpIR5qFzRj9r6XLQ=\n-----END PRIVATE KEY-----\n",
+  "client_email": "firebase-adminsdk-fbsvc@grocart-d3f58.iam.gserviceaccount.com",
+  "client_id": "100904354016025115918",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/firebase-adminsdk-fbsvc%40grocart-d3f58.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}

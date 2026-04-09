@@ -59,7 +59,7 @@ namespace GroCartAPI.Service
            return products.Select(p => new ProductResponseDto
             {
                 Id = p.Id,
-                Title = p.Title,
+                Name = p.Name,
                 ImageUrl = p.ImageUrl,
                 Price = p.Price,
                 DiscountPrice = p.DiscountPrice,
@@ -77,7 +77,7 @@ namespace GroCartAPI.Service
             return new ProductDetailsDTO()
             {
                 Id = product.Id,
-                Title = product.Title,
+                Title = product.Name,  
                 ImageUrl = product.ImageUrl,
                 Price = product.Price,
                 DiscountPrice = product.DiscountPrice,
@@ -95,7 +95,7 @@ namespace GroCartAPI.Service
         {
             var newProduct = new Product()
             {
-                Title = dto.Title,
+                Name = dto.Title,  
                 ImageUrl = dto.ImageUrl,
                 CategoryId = dto.CategoryId,
                 BrandId = dto.BrandId,
@@ -116,7 +116,7 @@ namespace GroCartAPI.Service
             if (existingProduct == null)
                 return null;
 
-            existingProduct.Title = product.Title;
+            existingProduct.Name = product.Name;
             existingProduct.ImageUrl = product.ImageUrl;
             existingProduct.CategoryId = product.CategoryId;
             existingProduct.BrandId = product.BrandId;

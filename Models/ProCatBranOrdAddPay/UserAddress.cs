@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using GroCartAPI.Database;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace GroCartAPI.Models.ProCatBranOrdAddPay
@@ -11,16 +12,13 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
 
         [Required]
         public string UserId { get; set; }  // Link to the user
-       
-        [Required]
-        [MaxLength(50)]
-        public string PhoneNumber { get; set; }
+
+        [ForeignKey("UserId")]
+        public ApplicationUser User { get; set; }
 
         [Required]
         [MaxLength(50)]
         public string RoomNumber { get; set; }
-
-        public string AdditionalInfo { get; set; }
 
         [Required]
         public int DeliveryPointId { get; set; }  // Link to the delivery point

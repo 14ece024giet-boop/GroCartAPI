@@ -1,4 +1,5 @@
-﻿using GroCartAPI.Models.Constants;
+﻿using GroCartAPI.Database;
+using GroCartAPI.Models.Constants;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -15,11 +16,9 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
 
         public DateTime OrderDate { get; set; } = DateTime.UtcNow;
 
-        public DateTime DeliveryDate { get; set; }
-
         public string DeliveryType { get; set; }
 
-        public string CouponCode { get; set; }
+        public string? CouponCode { get; set; }
 
         [Required]
         public int UserAddressId { get; set; }  // Link to user's address with room etc.
@@ -35,9 +34,16 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
 
         public decimal TotalAmount { get; set; }
 
-        public OrderStatus Status { get; set; } = OrderStatus.Pending;
+        public OrderStatus Status { get; set; } = OrderStatus.StoreConfirmation;
 
         public List<OrderItem> OrderItems { get; set; }
+
+        public String? OrderQRCode { get; set; }
+        public string? orderProofImageUrl { get; set; }
+        public string? OtpCode { get; set; }
+        public DateTime? OtpExpiresAt { get; set; }
+        public bool OtpVerified { get; set; } = false;
+        public int OtpAttempts { get; set; } = 0;
     }
 
 

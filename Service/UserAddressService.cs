@@ -30,9 +30,7 @@ namespace GroCartAPI.Service
             {
                 UserId = userId,
                 DeliveryPointId = dto.DeliveryPointId,
-                PhoneNumber = dto.PhoneNumber,
                 RoomNumber = dto.RoomNumber,
-                AdditionalInfo = dto.AdditionalInfo
             };
 
             await _userAddressService.AddAsync(address);
@@ -49,29 +47,16 @@ namespace GroCartAPI.Service
 
             return new UserAddressDto
             {
-                Id = addr.Id,
-                UserId = addr.UserId,
+                UserName = addr.User.Name + addr.User.NormalizedUserName,
                 DeliveryPointId = addr.DeliveryPointId,
-                DeliveryPointName = addr.DeliveryPointAddress.Name,
-                PhoneNumber = addr.PhoneNumber,
+                PhoneNumber = addr.User.PhoneNumber,
                 RoomNumber = addr.RoomNumber,
-                AdditionalInfo = addr.AdditionalInfo
+                DeliveryPointAddress = addr.DeliveryPointAddress.Name
+
             };
         }
 
-        public async Task<IEnumerable<UserAddressDto>> GetUserAddressesAsync(string userId)
-        {
-            var list = await _userAddressService.GetByUserAsync(userId);
-            return list.Select(addr => new UserAddressDto
-            {
-                Id = addr.Id,
-                DeliveryPointId = addr.DeliveryPointId,
-                DeliveryPointName = addr.DeliveryPointAddress.Name,
-                PhoneNumber = addr.PhoneNumber,
-                RoomNumber = addr.RoomNumber,
-                AdditionalInfo = addr.AdditionalInfo
-            });
-        }
+       
 
         public async Task UpdateAddressAsync(CreateUserAddressDto dto, string userId)
         {
@@ -88,9 +73,7 @@ namespace GroCartAPI.Service
             }
 
             addr.DeliveryPointId = dto.DeliveryPointId;
-            addr.PhoneNumber = dto.PhoneNumber;
             addr.RoomNumber = dto.RoomNumber;
-            addr.AdditionalInfo = dto.AdditionalInfo;
 
             await _userAddressService.UpdateAsync(addr);
         }

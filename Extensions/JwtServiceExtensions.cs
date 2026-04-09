@@ -14,7 +14,11 @@ namespace GroCartAPI.Extensions
             var audience = configuration["JwtSettings:Audience"];
 
             if (string.IsNullOrWhiteSpace(secretKey))
-                throw new ArgumentNullException("JwtSettings:SecretKey is missing in configuration.");
+                throw new ArgumentNullException(nameof(secretKey), "JwtSettings:SecretKey is missing in configuration.");
+            if (string.IsNullOrWhiteSpace(issuer))
+                throw new ArgumentNullException(nameof(issuer), "JwtSettings:Issuer is missing in configuration.");
+            if (string.IsNullOrWhiteSpace(audience))
+                throw new ArgumentNullException(nameof(audience), "JwtSettings:Audience is missing in configuration.");
 
             services.AddAuthentication(options =>
             {

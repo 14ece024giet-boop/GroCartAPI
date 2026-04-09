@@ -2,10 +2,14 @@
 {
     public enum OrderStatus
     {
-        Pending = 0,
-        Paid = 1,
-        Shipped = 2,
-        Delivered = 3,
-        Cancelled = 4
+        StoreConfirmation = 0,
+        StoreReady = 1,
+        OnTheWay = 2,
+        Completed = 3,
+        CanceledByUser = 4,
+        CanceledByStore = 5,
+        ReturnByUser = 6,
+        Paid = 7,
+        COD = 8,
     }
 }

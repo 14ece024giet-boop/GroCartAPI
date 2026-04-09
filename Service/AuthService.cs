@@ -3,7 +3,6 @@ using GroCartAPI.Helper;
 using GroCartAPI.IRepository;
 using GroCartAPI.IService;
 using GroCartAPI.Models;
-using Microsoft.AspNet.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
@@ -68,8 +67,8 @@ namespace GroCartAPI.Service
 
         public async Task<TokenResponseDto> VerifyOtpAsync(string phoneNumber, string otp)
         {
-            //var isValid = await _otpService.VerifyOtpAsync(phoneNumber, otp);
-            //if (!isValid) throw new UnauthorizedAccessException();
+            var isValid = await _otpService.VerifyOtpAsync(phoneNumber, otp);
+            if (!isValid) throw new UnauthorizedAccessException();
 
             // Get user by phone number
             var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber);
@@ -100,6 +99,11 @@ namespace GroCartAPI.Service
             await _tokenService.RevokeRefreshTokenAsync(refreshToken);
         }
 
+        public async Task<bool> VerifyOtpForOrderDelivery(string phoneNumber, string otp)
+        {
+            var isValid = await _otpService.VerifyOtpAsync(phoneNumber, otp);
+            return  isValid? isValid: false;
+        }
     }
 
 
