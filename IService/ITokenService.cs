@@ -1,15 +1,23 @@
 ﻿using GroCartAPI.Database;
+using GroCartAPI.Models;
 
 namespace GroCartAPI.IService
 {
     public interface ITokenService
     {
-        string GenerateAccessToken(ApplicationUser user);
-        RefreshToken GenerateRefreshToken(string ipAddress);
-        Task SaveRefreshTokenAsync(RefreshToken refreshToken);
-        Task<RefreshToken> GetRefreshTokenAsync(string token);
-        Task RevokeRefreshTokenAsync(string token, string? replacedByToken = null);
+        // 🔹 Generate JWT Access Token (with roles)
+        Task<string> GenerateAccessToken(ApplicationUser user);
 
-        Task LogoutAsync(string refreshToken);
+        // 🔹 Generate Refresh Token
+        RefreshToken GenerateRefreshToken(string ipAddress);
+
+        // 🔹 Save Refresh Token to DB
+        Task SaveRefreshTokenAsync(RefreshToken refreshToken);
+
+        // 🔹 Revoke Refresh Token (Logout)
+        Task RevokeRefreshTokenAsync(string token);
+
+        Task RemoveUserRefreshTokensAsync(string userId);
+
     }
 }

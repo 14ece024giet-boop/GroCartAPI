@@ -1,101 +1,98 @@
 ﻿using GroCartAPI.Database;
-using GroCartAPI.IRepository;
 using GroCartAPI.IService;
+using GroCartAPI.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Security.Cryptography;
 using System.Text;
 
-namespace GroCartAPI.Service
+public class TokenService : ITokenService
 {
-    public class TokenService : ITokenService
+    private readonly IConfiguration _config;
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly ApplicationDbContext _context;
+
+    public TokenService(IConfiguration config,
+                        UserManager<ApplicationUser> userManager,
+                        ApplicationDbContext context)
     {
-        private readonly IConfiguration _configuration;
-        private readonly IRefreshTokenRepository _refreshTokenRepository;
-        public TokenService(IConfiguration configuration, IRefreshTokenRepository refreshTokenRepository)
-        {
-            _configuration = configuration;
-            _refreshTokenRepository = refreshTokenRepository;
-        }
+        _config = config;
+        _userManager = userManager;
+        _context = context;
+    }
 
-        public string GenerateAccessToken(ApplicationUser user)
-        {
-            var jwtSettings = _configuration.GetSection("JwtSettings");
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["SecretKey"]));
+    public async Task<string> GenerateAccessToken(ApplicationUser user)
+    {
+        var roles = await _userManager.GetRolesAsync(user);
 
-            var claims = new[]
-            {
-            new Claim(JwtRegisteredClaimNames.Sub, user.Id),
-            new Claim(JwtRegisteredClaimNames.Email, user.Email ?? ""),
+        var claims = new List<Claim>
+        {
+            new Claim(ClaimTypes.NameIdentifier, user.Id),
             new Claim(ClaimTypes.Name, user.UserName ?? ""),
-            // add more claims as needed
+            new Claim("phone_number", user.PhoneNumber ?? "")
         };
 
-            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-            var token = new JwtSecurityToken(
-                issuer: jwtSettings["Issuer"],
-                audience: jwtSettings["Audience"],
-                claims: claims,
-                expires: DateTime.UtcNow.AddMinutes(Convert.ToDouble(jwtSettings["AccessTokenExpirationMinutes"])),
-                signingCredentials: creds);
-
-            return new JwtSecurityTokenHandler().WriteToken(token);
-        }
-
-        public RefreshToken GenerateRefreshToken(string ipAddress)
+        foreach (var role in roles)
         {
-            var refreshToken = new RefreshToken
-            {
-                Token = GenerateRandomTokenString(),
-                Expires = DateTime.UtcNow.AddDays(7), // Example: valid for 7 days
-                Created = DateTime.UtcNow,
-                ReplacedByToken = ""
-                // You can optionally store the IP address or device info here
-            };
-
-            return refreshToken;
+            claims.Add(new Claim(ClaimTypes.Role, role));
         }
 
-        private string GenerateRandomTokenString()
+        var key = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(_config["Jwt:SecretKey"])
+        );
+
+        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            issuer: _config["Jwt:Issuer"],
+            audience: _config["Jwt:Audience"],
+            claims: claims,
+            expires: DateTime.UtcNow.AddHours(2),
+            signingCredentials: creds
+        );
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    public RefreshToken GenerateRefreshToken(string ipAddress)
+    {
+        return new RefreshToken
         {
-            var randomNumber = new byte[64];
-            using var rng = RandomNumberGenerator.Create();
-            rng.GetBytes(randomNumber);
-            return Convert.ToBase64String(randomNumber);
-        }
+            Token = Guid.NewGuid().ToString(),
+            Expires = DateTime.UtcNow.AddDays(7),
+            Created = DateTime.UtcNow,
+            CreatedByIp = ipAddress
+        };
+    }
 
-        public async Task SaveRefreshTokenAsync(RefreshToken refreshToken)
+    public async Task SaveRefreshTokenAsync(RefreshToken token)
+    {
+        _context.RefreshTokens.Add(token);
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task RevokeRefreshTokenAsync(string token)
+    {
+        var existing = _context.RefreshTokens.FirstOrDefault(x => x.Token == token);
+
+        if (existing != null)
         {
-            try
-            {
-                await _refreshTokenRepository.AddRefreshTokenAsync(refreshToken);
-            await _refreshTokenRepository.SaveChangesAsync();
-            }
-            catch(Exception ex)
-            {
-                Console.WriteLine(ex.Message);
-            }
+            existing.Revoked = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
         }
+    }
 
-        public async Task<RefreshToken> GetRefreshTokenAsync(string token)
+    public async Task RemoveUserRefreshTokensAsync(string userId)
+    {
+        var tokens = _context.RefreshTokens
+            .Where(t => t.UserId == userId && t.Revoked == null);
+
+        foreach (var token in tokens)
         {
-            return await _refreshTokenRepository.GetRefreshTokenAsync(token);
+            token.Revoked = DateTime.UtcNow;
         }
 
-        public async Task RevokeRefreshTokenAsync(string token, string? replacedByToken = null)
-        {
-            await _refreshTokenRepository.RevokeRefreshTokenAsync(token, replacedByToken);
-            await _refreshTokenRepository.SaveChangesAsync();
-        }
-
-        public async Task LogoutAsync(string refreshToken)
-        {
-            // Call your token service to revoke the refresh token
-            await _refreshTokenRepository.RevokeRefreshTokenAsync(refreshToken);
-
-            // Optionally, clear any user sessions or cached data if applicable
-        }
+        await _context.SaveChangesAsync();
     }
 }
