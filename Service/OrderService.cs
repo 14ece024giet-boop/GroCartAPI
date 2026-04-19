@@ -85,7 +85,7 @@ namespace GroCartAPI.Service
         public async Task<Order> PlaceOrderFromBasketAsync(PlaceOrderRequest request)
         {
             var basket = await _basketRepo.GetBasketByUserIdAsync(request.UserId);
-            if (basket == null || !basket.Items.Any())
+            if (basket == null || !basket.BasketItems.Any())
                 throw new Exception("Basket is empty.");
 
             var order = new Order
@@ -97,7 +97,7 @@ namespace GroCartAPI.Service
 
             decimal total = 0;
 
-            foreach (var item in basket.Items)
+            foreach (var item in basket.BasketItems)
             {
                 var product = await _productRepository.GetProductByIdAsync(item.ProductId);
                 if (product == null) continue;

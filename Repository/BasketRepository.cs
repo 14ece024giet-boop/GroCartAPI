@@ -18,7 +18,7 @@ namespace GroCartAPI.Repository
         public async Task<Basket> GetBasketByUserIdAsync(string userId)
         {
             return await _context.Baskets
-                .Include(b => b.Items)
+                .Include(b => b.BasketItems)
                 .ThenInclude(i => i.Product)
                 .FirstOrDefaultAsync(b => b.UserId == userId);
         }
@@ -33,7 +33,7 @@ namespace GroCartAPI.Repository
                 _context.Baskets.Add(basket);
             }
 
-            var basketItem = basket.Items.FirstOrDefault(i => i.ProductId == productId);
+            var basketItem = basket.BasketItems.FirstOrDefault(i => i.ProductId == productId);
 
             if (basketItem == null)
             {
@@ -43,7 +43,7 @@ namespace GroCartAPI.Repository
                     Quantity = quantity,
                     Basket = basket
                 };
-                basket.Items.Add(basketItem);
+                basket.BasketItems.Add(basketItem);
             }
             else
             {
@@ -57,7 +57,7 @@ namespace GroCartAPI.Repository
             var basket = await GetBasketByUserIdAsync(userId);
             if (basket == null) return;
 
-            var basketItem = basket.Items.FirstOrDefault(i => i.ProductId == productId);
+            var basketItem = basket.BasketItems.FirstOrDefault(i => i.ProductId == productId);
             if (basketItem != null)
             {
                 _context.BasketItems.Remove(basketItem);
@@ -69,7 +69,7 @@ namespace GroCartAPI.Repository
             var basket = await GetBasketByUserIdAsync(userId);
             if (basket != null)
             {
-                _context.BasketItems.RemoveRange(basket.Items);
+                _context.BasketItems.RemoveRange(basket.BasketItems);
                 await SaveChangesAsync();
             }
         }

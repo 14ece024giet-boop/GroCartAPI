@@ -1,90 +1,101 @@
 ﻿using GroCartAPI.Database;
-using GroCartAPI.Helper;
-using GroCartAPI.IRepository;
 using GroCartAPI.IService;
 using GroCartAPI.Models;
+using GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Account;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.IdentityModel.Tokens;
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 
 namespace GroCartAPI.Service
 {
     public class AuthService : IAuthService
     {
         private readonly IOtpService _otpService;
-        private readonly ITokenService _tokenService;  // Inject TokenService here
-        private readonly IUserRepository _userRepository; // to fetch user info by phone
+        private readonly ITokenService _tokenService;
+        private readonly UserManager<ApplicationUser> _userManager;
         private readonly IHttpContextAccessor _httpContextAccessor;
-        private readonly IPasswordHasher<ApplicationUser> _passwordHasher;
 
-        public AuthService(IOtpService otpService,
-                            ITokenService tokenService,
-                            IUserRepository userRepository,
-                            IHttpContextAccessor httpContextAccessor ,
-                           IPasswordHasher<ApplicationUser> passwordHasher)
+        public AuthService(
+            IOtpService otpService,
+            ITokenService tokenService,
+            UserManager<ApplicationUser> userManager,
+            IHttpContextAccessor httpContextAccessor)
         {
             _otpService = otpService;
             _tokenService = tokenService;
-            _userRepository = userRepository;
+            _userManager = userManager;
             _httpContextAccessor = httpContextAccessor;
-            _passwordHasher = passwordHasher;      
         }
 
-        public async Task RegisterUserAsync(RegisterUserRequest request)
-        {
-            // Check if user exists
-            var existingUser = await _userRepository.GetByPhoneNumberAsync(request.PhoneNumber);
-            if (existingUser != null) throw new Exception("User with this phone number already exists");
-
-            existingUser = await _userRepository.GetByEmailAsync(request.Email);
-            if (existingUser != null) throw new Exception("User with this email already exists");
-
-            var user = new ApplicationUser
-            {
-                UserName = request.Email,
-                Email = request.Email,
-                PhoneNumber = request.PhoneNumber,
-                Name = request.Name,
-                IsPhoneVerified = false
-            };
-
-            user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
-
-            await _userRepository.CreateAsync(user);
-            await _userRepository.SaveChangesAsync();
-
-            // Send OTP to phone number
-            await _otpService.SendOtpAsync(request.PhoneNumber);
-        }
-
+        // 🔹 Send OTP
         public async Task SendOtpAsync(string phoneNumber)
         {
             await _otpService.SendOtpAsync(phoneNumber);
         }
 
-        public async Task<TokenResponseDto> VerifyOtpAsync(string phoneNumber, string otp)
+        // 🔹 Register + Verify OTP
+        public async Task<TokenResponseDto> VerifyOtpAndRegisterAsync(RegisterUserRequest request)
         {
-            var isValid = await _otpService.VerifyOtpAsync(phoneNumber, otp);
-            if (!isValid) throw new UnauthorizedAccessException();
+            var isValid = await _otpService.VerifyOtpAsync(request.PhoneNumber, request.Otp);
+            if (!isValid)
+                throw new UnauthorizedAccessException("Invalid OTP");
 
-            // Get user by phone number
-            var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber);
-            if (user == null) throw new UnauthorizedAccessException("User not found.");
+            var existingUser = _userManager.Users
+                .FirstOrDefault(u => u.PhoneNumber == request.PhoneNumber);
 
-            // Generate tokens
-            var accessToken = _tokenService.GenerateAccessToken(user);
+            if (existingUser != null)
+                throw new Exception("User already exists");
 
-            // Get IP Address for refresh token
-            var ipAddress = _httpContextAccessor.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-            var refreshToken = _tokenService.GenerateRefreshToken(ipAddress);
+            var user = new ApplicationUser
+            {
+                UserName = request.PhoneNumber,
+                Email = request.Email,
+                PhoneNumber = request.PhoneNumber,
+                Name = request.Name,
+                IsPhoneVerified = true
+            };
 
-            // Link refresh token with user
+            var result = await _userManager.CreateAsync(user, request.PhoneNumber);
+
+            if (!result.Succeeded)
+                throw new Exception(string.Join(", ", result.Errors.Select(e => e.Description)));
+
+            await _userManager.AddToRoleAsync(user, "User");
+
+            return await GenerateTokensAsync(user);
+        }
+
+        // 🔹 Login with OTP
+        public async Task<TokenResponseDto> LoginWithOtpAsync(LoginOtpRequest request)
+        {
+            //var isValid = await _otpService.VerifyOtpAsync(request.PhoneNumber, request.Otp);
+            //if (!isValid)
+            //    throw new UnauthorizedAccessException("Invalid OTP");
+
+            var user = _userManager.Users
+                .FirstOrDefault(u => u.PhoneNumber == request.PhoneNumber);
+
+            if (user == null)
+                throw new Exception("User not found");
+
+            return await GenerateTokensAsync(user);
+        }
+
+        // 🔹 Generate Tokens
+        private async Task<TokenResponseDto> GenerateTokensAsync(ApplicationUser user)
+        {
+            // 🔴 Step 1: Remove old sessions
+            await _tokenService.RemoveUserRefreshTokensAsync(user.Id);
+
+            // 🟢 Step 2: Generate new access token
+            var accessToken = await _tokenService.GenerateAccessToken(user);
+
+            var ip = _httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "unknown";
+
+            // 🟢 Step 3: Create new refresh token
+            var refreshToken = _tokenService.GenerateRefreshToken(ip);
             refreshToken.UserId = user.Id;
 
-            // Save refresh token to DB
+            // 🟢 Step 4: Save
             await _tokenService.SaveRefreshTokenAsync(refreshToken);
 
             return new TokenResponseDto
@@ -94,17 +105,11 @@ namespace GroCartAPI.Service
             };
         }
 
+        // 🔹 Logout
         public async Task LogoutAsync(string refreshToken)
         {
             await _tokenService.RevokeRefreshTokenAsync(refreshToken);
         }
-
-        public async Task<bool> VerifyOtpForOrderDelivery(string phoneNumber, string otp)
-        {
-            var isValid = await _otpService.VerifyOtpAsync(phoneNumber, otp);
-            return  isValid? isValid: false;
-        }
     }
-
 
 }

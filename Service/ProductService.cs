@@ -1,160 +1,93 @@
 ﻿using GroCartAPI.IRepository;
 using GroCartAPI.IService;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
+using GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product;
+using GroCartAPI.Repository;
+using Microsoft.EntityFrameworkCore;
+using ProductCreateDto = GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product.ProductCreateDto;
 
 namespace GroCartAPI.Service
 {
     public class ProductService : IProductService
     {
-        private readonly IProductRepository _productRepository;
-        ILogger<ProductService> _logger;
+        private readonly IGenericRepository<Product> _productRepository;
+        private readonly IGenericRepository<Seller> _sellerRepository;
 
-        public ProductService(IProductRepository productRepository , ILogger<ProductService> logger)
+        public ProductService(
+     IGenericRepository<Product> productRepository,
+     IGenericRepository<Seller> sellerRepository)
         {
             _productRepository = productRepository;
-            _logger = logger;
+            _sellerRepository = sellerRepository;
         }
 
-        public async Task<HomeScreenResponseDto> GetHomeScreenDataAsync()
+        public async Task<List<Models.ProCatBranOrdAddPay.DTO.Product.ProductListItemDto>> GetProductsAsync(ProductQuery query)
         {
-            var response = new HomeScreenResponseDto();
+            return await _productRepository.GetAsync(
+                filter: p =>
+                    (!query.IsBestSelling.HasValue || p.IsBestSelling == query.IsBestSelling) &&
+                    (!query.IsExclusive.HasValue || p.IsExclusive == query.IsExclusive) &&
+                    (query.Ids == null || query.Ids.Count == 0 || query.Ids.Contains(p.Id)),
 
-            try
-            {
-                response.BestSellingItems = await GetBestSellingProducts();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to load Best Selling Items");
-                response.BestSellingItems = Enumerable.Empty<ProductListItemDto>();
-            }
+                selector: p => new Models.ProCatBranOrdAddPay.DTO.Product.ProductListItemDto
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    ImageUrl = p.ImageUrl,
+                    Price = p.Price,
+                    DiscountPrice = p.DiscountPrice,
+                    BrandName = p.Brand!.Name
+                },
 
-            try
-            {
-                response.ExclusiveItems = await GetExclusiveProducts();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to load Exclusive Items");
-                response.ExclusiveItems = Enumerable.Empty<ProductListItemDto>();
-            }
-
-            // Add more try-catch for other sections if needed
-
-            return response;
+                include: q => q.Include(p => p.Brand)
+            );
         }
 
-        private async Task<IEnumerable<ProductListItemDto>> GetBestSellingProducts()
+        public async Task<ProductCreateDto> CreateProductAsync(ProductCreateDto dto, string userId)
         {
-           return   await _productRepository.GetBestSellingProductsAsync();
-        }
-        private async Task<IEnumerable<ProductListItemDto>> GetExclusiveProducts()
-        {
-            return await _productRepository.GetExclusiveProductsAsync();
-        }
+            // 🔹 Get seller by userId
+            var sellers = await _sellerRepository.GetAsync(
+                s => s.UserId == userId,
+                s => s
+            );
 
-        public async Task<IEnumerable<ProductResponseDto>> GetAllProductsAsync()
-        {
-            var products = await _productRepository.GetAllProductsAsync();
-           return products.Select(p => new ProductResponseDto
+            var seller = sellers.FirstOrDefault();
+            // ❌ Not a seller
+            if (seller == null)
+                throw new Exception("User is not a seller.");
+
+            // ❌ Not approved
+            if (!seller.IsApproved)
+                throw new Exception("Seller is not approved yet.");
+            var product = new Product
             {
-                Id = p.Id,
-                Name = p.Name,
-                ImageUrl = p.ImageUrl,
-                Price = p.Price,
-                DiscountPrice = p.DiscountPrice,
-                UnitSize = p.UnitSize,
-                Description = p.Description,
-                CreatedAt = p.CreatedAt,
-                BrandName = p.Brand?.Name,
-                CategoryName = p.Category?.Name
-           });
-        }
-
-        public async Task<ProductDetailsDTO> GetProductByIdAsync(int productId)
-        {
-            var product = await _productRepository.GetProductByIdAsync(productId);
-            return new ProductDetailsDTO()
-            {
-                Id = product.Id,
-                Title = product.Name,  
-                ImageUrl = product.ImageUrl,
-                Price = product.Price,
-                DiscountPrice = product.DiscountPrice,
-                UnitSize = product.UnitSize,
-                Description = product.Description,
-                BrandName = product.Brand.Name,
-                CategoryName = product.Category.Name,
-                IsBestSelling = product.IsBestSelling,
-                IsExclusive = product.IsExclusive
-            };
-        }
-
-
-        public async Task<ProductCreateDto> CreateProductAsync(ProductCreateDto dto)
-        {
-            var newProduct = new Product()
-            {
-                Name = dto.Title,  
+                Name = dto.Title,
                 ImageUrl = dto.ImageUrl,
                 CategoryId = dto.CategoryId,
                 BrandId = dto.BrandId,
+                SellerId = seller.Id,
                 Price = dto.Price,
                 DiscountPrice = dto.DiscountPrice,
                 UnitSize = dto.UnitSize,
                 Description = dto.Description,
+                IsBestSelling = dto.IsBestSelling,
+                IsExclusive = dto.IsExclusive,
                 CreatedAt = DateTime.UtcNow
             };
-            await _productRepository.AddProductAsync(newProduct);
-            await _productRepository.SaveChangesAsync();
+
+            await _productRepository.AddAsync(product);
             return dto;
         }
 
-        public async Task<Product> UpdateProductAsync(Product product)
+        public async Task<bool> DeleteProductAsync(int id)
         {
-            var existingProduct = await _productRepository.GetProductByIdAsync(product.Id);
-            if (existingProduct == null)
-                return null;
+            var product = await _productRepository.GetByIdAsync(id);
+            if (product == null) return false;
 
-            existingProduct.Name = product.Name;
-            existingProduct.ImageUrl = product.ImageUrl;
-            existingProduct.CategoryId = product.CategoryId;
-            existingProduct.BrandId = product.BrandId;
-            existingProduct.Price = product.Price;
-            existingProduct.DiscountPrice = product.DiscountPrice;
-            existingProduct.UnitSize = product.UnitSize;
-            existingProduct.Description = product.Description;
-
-            _productRepository.UpdateProduct(existingProduct);
-            await _productRepository.SaveChangesAsync();
-            return existingProduct;
-        }
-
-        public async Task<bool> DeleteProductAsync(int productId)
-        {
-            var product = await _productRepository.GetProductByIdAsync(productId);
-            if (product == null)
-                return false;
-
-            _productRepository.DeleteProduct(product);
-            await _productRepository.SaveChangesAsync();
+            _productRepository.Delete(product);
             return true;
         }
 
-        public async Task<List<ProductListItemDto>> GetProductsByIdsAsync(List<int> ids)
-        {
-            return await _productRepository.GetProductsByIdsAsync(ids);
-        }
-        public async Task<IEnumerable<ProductListItemDto>> GetBestSellingProductsAsync()
-        {
-           return await GetBestSellingProducts();
-        }
-
-
-        public async  Task<IEnumerable<ProductListItemDto>> GetExclusiveProductsAsync()
-        {
-            return await GetExclusiveProducts();
-           
-        }
+    
     }
 }

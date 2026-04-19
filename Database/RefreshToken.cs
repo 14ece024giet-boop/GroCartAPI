@@ -11,10 +11,11 @@
         public DateTime Created { get; set; }
         public DateTime Expires { get; set; }
         public DateTime? Revoked { get; set; }
-        public string ReplacedByToken { get; set; }
+        public string? ReplacedByToken { get; set; }
+        public string CreatedByIp { get; set; }
 
         public bool IsExpired => DateTime.UtcNow >= Expires;
-        public bool IsActive => Revoked == null && !IsExpired;
+        public bool IsActive => Revoked == null && Expires > DateTime.UtcNow;
     }
 
 

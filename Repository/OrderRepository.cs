@@ -1,7 +1,6 @@
 ﻿using GroCartAPI.Database;
 using GroCartAPI.IRepository;
 using GroCartAPI.IService;
-using GroCartAPI.Migrations;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
 using GroCartAPI.Utility.StaticClass;
 using Microsoft.EntityFrameworkCore;

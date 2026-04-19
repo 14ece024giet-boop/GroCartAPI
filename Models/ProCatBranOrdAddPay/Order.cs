@@ -11,8 +11,14 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
         [Key]
         public int Id { get; set; }
 
+        // Foreign Key to AspNetUsers
         [Required]
+        [MaxLength(450)] // Matches IdentityUser.Id
         public string UserId { get; set; }
+
+        // Navigation Property
+        [ForeignKey(nameof(UserId))]
+        public ApplicationUser User { get; set; }
 
         public DateTime OrderDate { get; set; } = DateTime.UtcNow;
 

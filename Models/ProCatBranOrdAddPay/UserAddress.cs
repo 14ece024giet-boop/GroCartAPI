@@ -10,22 +10,26 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
         [Key]
         public int Id { get; set; }
 
+        // Link to AspNetUsers table
         [Required]
-        public string UserId { get; set; }  // Link to the user
+        [MaxLength(450)]
+        public string UserId { get; set; }
 
-        [ForeignKey("UserId")]
+        [ForeignKey(nameof(UserId))]
         public ApplicationUser User { get; set; }
 
         [Required]
         [MaxLength(50)]
         public string RoomNumber { get; set; }
 
+        // Link to DeliveryPointAddress
         [Required]
-        public int DeliveryPointId { get; set; }  // Link to the delivery point
+        public int DeliveryPointId { get; set; }
 
-        [ForeignKey("DeliveryPointId")]
+        [ForeignKey(nameof(DeliveryPointId))]
         public DeliveryPointAddress DeliveryPointAddress { get; set; }
 
+        // Optional: Navigation property for related orders
+        public ICollection<Order> Orders { get; set; } = new List<Order>();
     }
-
 }

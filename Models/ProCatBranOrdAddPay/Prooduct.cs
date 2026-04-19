@@ -1,5 +1,4 @@
-﻿
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace GroCartAPI.Models.ProCatBranOrdAddPay
@@ -9,47 +8,59 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
         [Key]
         public int Id { get; set; }
 
+        // -------- Basic Information --------
         [Required]
-        public string Name { get; set; }
+        [MaxLength(200)]
+        public string Name { get; set; } = string.Empty;
 
-        public string ImageUrl { get; set; }
+        public string? ImageUrl { get; set; }
 
+        // -------- Category Relationship --------
         [Required]
-        [ForeignKey("Category")]
+        [ForeignKey(nameof(Category))]
         public int CategoryId { get; set; }
-        public Category Category { get; set; }
+        public Category? Category { get; set; }
 
+        // -------- Brand Relationship --------
         [Required]
-        [ForeignKey("Brand")]
+        [ForeignKey(nameof(Brand))]
         public int BrandId { get; set; }
-        public Brand Brand { get; set; }
+        public Brand? Brand { get; set; }
 
+        // -------- Seller Relationship --------
         [Required]
+        [ForeignKey(nameof(Seller))]
+        public Guid SellerId { get; set; }
+        public Seller? Seller { get; set; }
+
+        // -------- Pricing --------
+        [Required]
+        [Column(TypeName = "decimal(18,2)")]
         public decimal Price { get; set; }
 
+        [Column(TypeName = "decimal(18,2)")]
         public decimal DiscountPrice { get; set; }
 
-        public string UnitSize { get; set; }
+        // -------- Additional Details --------
+        [MaxLength(50)]
+        public string? UnitSize { get; set; }
 
-        public string Description { get; set; }
+        [MaxLength(1000)]
+        public string? Description { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         // -------- Section Flags --------
-        public bool IsBestSelling { get; set; }
-        public bool IsExclusive { get; set; }
-        //public bool IsNewArrival { get; set; }
-        //public bool IsFeatured { get; set; }
-        //public bool IsRecommended { get; set; }
+        public bool IsBestSelling { get; set; } = false;
+        public bool IsExclusive { get; set; } = false;
 
-        //public bool IsFlashSale { get; set; }             // Flag for Flash Sale
-        //public DateTime? FlashSaleEndTime { get; set; }   // Optional end time
-
-        //public bool IsSubscriptionEligible { get; set; }  // For subscription use
-
-        //// Future Extension
-        //public double? AverageRating { get; set; }        // Optional, for "Top Rated"
-
-        // Note: RecentlyViewed and FrequentlyBought are not stored here
+        // -------- Future Extensions --------
+        // public bool IsNewArrival { get; set; }
+        // public bool IsFeatured { get; set; }
+        // public bool IsRecommended { get; set; }
+        // public bool IsFlashSale { get; set; }
+        // public DateTime? FlashSaleEndTime { get; set; }
+        // public bool IsSubscriptionEligible { get; set; }
+        // public double? AverageRating { get; set; }
     }
 }
