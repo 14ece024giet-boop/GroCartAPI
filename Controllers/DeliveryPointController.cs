@@ -1,6 +1,8 @@
-﻿using GroCartAPI.IService;
+using GroCartAPI.IService;
 using GroCartAPI.Models;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
+using GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Delivery;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GroCartAPI.Controllers
@@ -16,33 +18,35 @@ namespace GroCartAPI.Controllers
             _deliveryPointAddressService = deliveryPointAddressService;
         }
 
-        // ✅ GET method with explicit route
+        [HttpGet("get-all")]
+        [HttpGet]
         [HttpPost("get-all")]
+        [AllowAnonymous]
         public async Task<IActionResult> GetAllDeliveryPoints()
         {
-            var deliveryPoints = await _deliveryPointAddressService.GetAllDeliveryPointsAsync();
-            return Ok(new ApiResponse<IEnumerable<DeliveryPointAddress>>(true, "Delivery points retrieved successfully", deliveryPoints));
+            var deliveryPoints = await _deliveryPointAddressService.GetAllAsync();
+            return Ok(new ApiResponse<IEnumerable<DeliveryPointDto>>(true, "Delivery points retrieved successfully", deliveryPoints));
         }
 
-        // ✅ GET method with ID route
         [HttpPost("get-by-id/{id}")]
+        [AllowAnonymous]
         public async Task<IActionResult> GetDeliveryPointById(int id)
         {
-            var deliveryPoint = await _deliveryPointAddressService.GetDeliveryPointByIdAsync(id);
+            var deliveryPoint = await _deliveryPointAddressService.GetByIdAsync(id);
             if (deliveryPoint == null)
                 return NotFound(new ApiResponse<string>(false, "Delivery point not found"));
 
-            return Ok(new ApiResponse<DeliveryPointAddress>(true, "Delivery point retrieved successfully", deliveryPoint));
+            return Ok(new ApiResponse<DeliveryPointDto>(true, "Delivery point retrieved successfully", deliveryPoint));
         }
 
-        // ✅ POST method with clear route
         [HttpPost("add")]
-        public async Task<IActionResult> AddDeliveryPoint([FromBody] DeliveryPointAddress address)
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> AddDeliveryPoint([FromBody] CreateDeliveryPointDto address)
         {
             if (!ModelState.IsValid)
                 return BadRequest(new ApiResponse<string>(false, "Invalid input data"));
 
-            await _deliveryPointAddressService.AddDeliveryPointAsync(address);
+            await _deliveryPointAddressService.AddAsync(address);
             return Ok(new ApiResponse<string>(true, "Delivery point added successfully"));
         }
     }

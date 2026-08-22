@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace GroCartAPI.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20250919050639_AddORderQrCode")]
-    partial class AddORderQrCode
+    [Migration("20260419041426_Initial1")]
+    partial class Initial1
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -149,9 +149,12 @@ namespace GroCartAPI.Migrations
 
                     b.Property<string>("UserId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("Baskets");
                 });
@@ -301,8 +304,19 @@ namespace GroCartAPI.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("OrderQRCode")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("OtpAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OtpCode")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("OtpExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("OtpVerified")
+                        .HasColumnType("bit");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
@@ -318,11 +332,17 @@ namespace GroCartAPI.Migrations
 
                     b.Property<string>("UserId")
                         .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("orderProofImageUrl")
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("UserAddressId");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("Orders");
                 });
@@ -374,14 +394,13 @@ namespace GroCartAPI.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<decimal>("DiscountPrice")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("ImageUrl")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsBestSelling")
@@ -390,16 +409,20 @@ namespace GroCartAPI.Migrations
                     b.Property<bool>("IsExclusive")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<decimal>("Price")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("UnitSize")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.HasKey("Id");
 
@@ -407,7 +430,52 @@ namespace GroCartAPI.Migrations
 
                     b.HasIndex("CategoryId");
 
+                    b.HasIndex("SellerId");
+
                     b.ToTable("Products");
+                });
+
+            modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.Seller", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Address")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsApproved")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LogoUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("StoreName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("Sellers");
                 });
 
             modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.UserAddress", b =>
@@ -428,6 +496,7 @@ namespace GroCartAPI.Migrations
 
                     b.Property<string>("UserId")
                         .IsRequired()
+                        .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
@@ -577,7 +646,18 @@ namespace GroCartAPI.Migrations
                     b.HasOne("GroCartAPI.Database.ApplicationUser", "User")
                         .WithMany("RefreshTokens")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.Basket", b =>
+                {
+                    b.HasOne("GroCartAPI.Database.ApplicationUser", "User")
+                        .WithMany("Baskets")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("User");
@@ -586,7 +666,7 @@ namespace GroCartAPI.Migrations
             modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.BasketItem", b =>
                 {
                     b.HasOne("GroCartAPI.Models.ProCatBranOrdAddPay.Basket", "Basket")
-                        .WithMany("Items")
+                        .WithMany("BasketItems")
                         .HasForeignKey("BasketId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -594,7 +674,7 @@ namespace GroCartAPI.Migrations
                     b.HasOne("GroCartAPI.Models.ProCatBranOrdAddPay.Product", "Product")
                         .WithMany()
                         .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Basket");
@@ -605,10 +685,18 @@ namespace GroCartAPI.Migrations
             modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.Order", b =>
                 {
                     b.HasOne("GroCartAPI.Models.ProCatBranOrdAddPay.UserAddress", "UserAddress")
-                        .WithMany()
+                        .WithMany("Orders")
                         .HasForeignKey("UserAddressId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("GroCartAPI.Database.ApplicationUser", "User")
+                        .WithMany("Orders")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("User");
 
                     b.Navigation("UserAddress");
                 });
@@ -624,7 +712,7 @@ namespace GroCartAPI.Migrations
                     b.HasOne("GroCartAPI.Models.ProCatBranOrdAddPay.Product", "Product")
                         .WithMany()
                         .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Order");
@@ -646,23 +734,31 @@ namespace GroCartAPI.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("GroCartAPI.Models.ProCatBranOrdAddPay.Seller", "Seller")
+                        .WithMany("Products")
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Brand");
 
                     b.Navigation("Category");
+
+                    b.Navigation("Seller");
                 });
 
             modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.UserAddress", b =>
                 {
                     b.HasOne("GroCartAPI.Models.ProCatBranOrdAddPay.DeliveryPointAddress", "DeliveryPointAddress")
-                        .WithMany()
+                        .WithMany("UserAddresses")
                         .HasForeignKey("DeliveryPointId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("GroCartAPI.Database.ApplicationUser", "User")
-                        .WithMany()
+                        .WithMany("UserAddresses")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("DeliveryPointAddress");
@@ -723,12 +819,18 @@ namespace GroCartAPI.Migrations
 
             modelBuilder.Entity("GroCartAPI.Database.ApplicationUser", b =>
                 {
+                    b.Navigation("Baskets");
+
+                    b.Navigation("Orders");
+
                     b.Navigation("RefreshTokens");
+
+                    b.Navigation("UserAddresses");
                 });
 
             modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.Basket", b =>
                 {
-                    b.Navigation("Items");
+                    b.Navigation("BasketItems");
                 });
 
             modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.Brand", b =>
@@ -741,9 +843,24 @@ namespace GroCartAPI.Migrations
                     b.Navigation("Products");
                 });
 
+            modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.DeliveryPointAddress", b =>
+                {
+                    b.Navigation("UserAddresses");
+                });
+
             modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.Order", b =>
                 {
                     b.Navigation("OrderItems");
+                });
+
+            modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.Seller", b =>
+                {
+                    b.Navigation("Products");
+                });
+
+            modelBuilder.Entity("GroCartAPI.Models.ProCatBranOrdAddPay.UserAddress", b =>
+                {
+                    b.Navigation("Orders");
                 });
 #pragma warning restore 612, 618
         }

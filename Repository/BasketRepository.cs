@@ -1,4 +1,4 @@
-﻿using GroCartAPI.Database;
+using GroCartAPI.Database;
 using GroCartAPI.IRepository;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
 using Microsoft.EntityFrameworkCore;
@@ -37,17 +37,27 @@ namespace GroCartAPI.Repository
 
             if (basketItem == null)
             {
-                basketItem = new BasketItem
+                if (quantity > 0)
                 {
-                    ProductId = productId,
-                    Quantity = quantity,
-                    Basket = basket
-                };
-                basket.BasketItems.Add(basketItem);
+                    basketItem = new BasketItem
+                    {
+                        ProductId = productId,
+                        Quantity = quantity,
+                        Basket = basket
+                    };
+                    basket.BasketItems.Add(basketItem);
+                }
             }
             else
             {
-                basketItem.Quantity += quantity;
+                if (quantity <= 0)
+                {
+                    _context.BasketItems.Remove(basketItem);
+                }
+                else
+                {
+                    basketItem.Quantity = quantity;
+                }
             }
 
             await SaveChangesAsync();

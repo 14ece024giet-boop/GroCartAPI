@@ -1,4 +1,5 @@
-﻿using GroCartAPI.IService;
+using GroCartAPI.IService;
+using GroCartAPI.Models;
 using GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product;
 using GroCartAPI.Service;
 using Microsoft.AspNetCore.Authorization;
@@ -18,12 +19,26 @@ namespace GroCartAPI.Controllers
             _service = service;
         }
 
+        // 🔥 HOME SCREEN API
+        [HttpGet("home-screen")]
+        public async Task<IActionResult> GetHomeScreenProducts()
+        {
+            var bestSelling = await _service.GetProductsAsync(new ProductQuery { IsBestSelling = true });
+            var exclusive = await _service.GetProductsAsync(new ProductQuery { IsExclusive = true });
+
+            return Ok(new ApiResponse<object>(true, "Home products fetched successfully", new
+            {
+                bestSellingItems = bestSelling,
+                exclusiveItems = exclusive
+            }));
+        }
+
         // 🔥 ONE API FOR EVERYTHING
         [HttpGet]
         public async Task<IActionResult> GetProducts([FromQuery] ProductQuery query)
         {
             var result = await _service.GetProductsAsync(query);
-            return Ok(result);
+            return Ok(new ApiResponse<List<ProductListItemDto>>(true, "Products fetched successfully", result));
         }
 
         [HttpPost]

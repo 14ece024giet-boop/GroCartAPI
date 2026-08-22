@@ -1,4 +1,4 @@
-﻿using CloudinaryDotNet;
+using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
 using GroCartAPI.IRepository;
 using GroCartAPI.IService;
@@ -16,27 +16,31 @@ namespace GroCartAPI.Service
         private readonly IBasketRepository _basketRepo;
         private readonly ICheckoutService _checkoutService;
         private readonly IUserAddressService _userAddressService;
+        private readonly IUserAddressRepository _userAddressRepo;
         private readonly Cloudinary _cloudinary;
-        public OrderService(IOrderRepository orderRepository,
+
+        public OrderService(
+            IOrderRepository orderRepository,
             IProductRepository productRepository,
             IBasketRepository basketRepo,
             ICheckoutService checkoutService,
             IUserAddressService userAddressService,
+            IUserAddressRepository userAddressRepo,
             IConfiguration configuration
-            )
-        
+        )
         {
             _orderRepository = orderRepository;
             _productRepository = productRepository;
             _basketRepo = basketRepo;
             _checkoutService = checkoutService;
             _userAddressService = userAddressService;
+            _userAddressRepo = userAddressRepo;
 
             var account = new Account(
                configuration["Cloudinary:CloudName"],
                configuration["Cloudinary:ApiKey"],
                configuration["Cloudinary:ApiSecret"]
-                );
+            );
 
             _cloudinary = new Cloudinary(account);
         }
@@ -137,9 +141,36 @@ namespace GroCartAPI.Service
         }
         public async Task<OrderResponseDto> PlaceOrderAsync(CreateOrderRequestDto request, string userId)
         {
-            var userAddress = await _userAddressService.GetAddressByIdAsync(userId);
+            // 1. Resolve or create user address
+            var userAddress = await _userAddressRepo.GetByIdAsync(userId);
+            int userAddressId;
+
             if (userAddress == null)
-                throw new Exception("Invalid address");
+            {
+                if (request.DeliveryPointId <= 0)
+                    throw new InvalidOperationException("Please select a valid delivery point.");
+
+                userAddressId = await _userAddressService.CreateAddressAsync(new CreateUserAddressDto
+                {
+                    DeliveryPointId = request.DeliveryPointId,
+                    RoomNumber = request.RoomNumber ?? "",
+                    RecipientName = request.RecipientName,
+                    AdditionalInfo = request.AdditionalInfo
+                }, userId);
+            }
+            else
+            {
+                if (request.DeliveryPointId > 0)
+                {
+                    userAddress.DeliveryPointId = request.DeliveryPointId;
+                    if (!string.IsNullOrWhiteSpace(request.RoomNumber))
+                    {
+                        userAddress.RoomNumber = request.RoomNumber;
+                    }
+                    await _userAddressRepo.UpdateAsync(userAddress);
+                }
+                userAddressId = userAddress.Id;
+            }
 
             var summaryRequest = new CheckoutSummaryRequestDto
             {
@@ -157,7 +188,10 @@ namespace GroCartAPI.Service
 
             var orderItems = request.Items.Select(item =>
             {
-                var product = products.First(p => p.Id == item.ProductId);
+                var product = products.FirstOrDefault(p => p.Id == item.ProductId);
+                if (product == null)
+                    throw new InvalidOperationException($"Product with ID {item.ProductId} not found.");
+
                 var price = product.DiscountPrice > 0 ? product.DiscountPrice : product.Price;
 
                 return new OrderItem
@@ -168,29 +202,31 @@ namespace GroCartAPI.Service
                 };
             }).ToList();
 
+            var qrCodeToken = $"GROCART-{Guid.NewGuid().ToString("N").Substring(0, 10).ToUpper()}";
+
             var order = new Order
             {
                 UserId = userId,
                 OrderDate = DateTime.UtcNow,
                 TotalAmount = summary.GrandTotal,
+                Subtotal = summary.Subtotal,
+                Discount = summary.Discount,
+                DeliveryFee = summary.DeliveryFee,
                 CouponCode = request.CouponCode,
                 DeliveryType = request.DeliveryType,
-                UserAddressId = request.DeliveryPointId,
+                UserAddressId = userAddressId,
                 Status = OrderStatus.StoreConfirmation,
-                OrderItems = orderItems
+                OrderItems = orderItems,
+                OrderQRCode = qrCodeToken
             };
 
             await _orderRepository.AddOrderAsync(order);
 
-            // QR Code generation
-           
-
             return new OrderResponseDto
             {
-                //OrderId = order.Id,
                 QRCodeUrl = order.OrderQRCode
             };
-            }
+        }
         public async Task<Order> GenerateOtpForOrderAsync(int orderId)
         {
             var order = await _orderRepository.GetOrderByIdAsync(orderId);

@@ -1,4 +1,4 @@
-﻿using GroCartAPI.IService;
+using GroCartAPI.IService;
 using GroCartAPI.Models;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
 using GroCartAPI.Service;
@@ -77,16 +77,16 @@ namespace GroCartAPI.Controllers
             }
         }
 
-        //[Authorize]
+        [Authorize]
         [HttpPost("place-order")]
         public async Task<IActionResult> PlaceOrder([FromBody] CreateOrderRequestDto request)
         {
-            //var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            //if (userId == null) return Unauthorized();
-            var userId = "8656101d-db2d-4b49-b755-020602f77209";
-            var response = await _orderService.PlaceOrderAsync(request, userId);
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized(new ApiResponse<string>(false, "User is not authenticated"));
 
-            return Ok(new { success = true, data = response });
+            var response = await _orderService.PlaceOrderAsync(request, userId);
+            return Ok(new ApiResponse<OrderResponseDto>(true, "Order placed successfully", response));
         }
 
         [HttpPost("Shiped")]

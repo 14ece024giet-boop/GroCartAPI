@@ -5,14 +5,14 @@
 namespace GroCartAPI.Migrations
 {
     /// <inheritdoc />
-    public partial class OrderQRCode : Migration
+    public partial class refreshTOken : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<string>(
-                name: "QRCode",
-                table: "Orders",
+                name: "CreatedByIp",
+                table: "RefreshTokens",
                 type: "nvarchar(max)",
                 nullable: false,
                 defaultValue: "");
@@ -22,8 +22,8 @@ namespace GroCartAPI.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropColumn(
-                name: "QRCode",
-                table: "Orders");
+                name: "CreatedByIp",
+                table: "RefreshTokens");
         }
     }
 }

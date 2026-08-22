@@ -1,16 +1,14 @@
-﻿using FirebaseAdmin;
+using FirebaseAdmin;
 using Google.Apis.Auth.OAuth2;
 using GroCartAPI.Database;
-using GroCartAPI.Extensions;
 using GroCartAPI.Helper;
 using GroCartAPI.IRepository;
 using GroCartAPI.IService;
 using GroCartAPI.Repository;
 using GroCartAPI.Service;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc; // Add this using directive
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
+using GroCartAPI.Extensions;
 using Microsoft.OpenApi.Models;
 using Newtonsoft.Json; // Add this using directive
 
@@ -113,13 +111,14 @@ builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<ICheckoutService, CheckoutService>();
 builder.Services.AddScoped<IDeliveryPointAddressService, DeliveryPointAddressService>();
 builder.Services.AddScoped<IUserAddressService, UserAddressService>();
-builder.Services.AddScoped<IDeliveryPointAddressRepository, DeliveryPointAddressRepository>();
 builder.Services.AddScoped<IUserAddressRepository, UserAddressRepository>();
 
 builder.Services.AddScoped<IDeliveryService, DeliveryService>();
 
 builder.Services.AddScoped<ISellerRepository, SellerRepository>();
 builder.Services.AddScoped<ISellerService, SellerService>();
+
+builder.Services.AddScoped<IErrorLogService, ErrorLogService>();
 
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
 
@@ -155,6 +154,10 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("AllowAll");
 //app.UseHttpsRedirection();
+
+// 🔍 Transaction Tracking & Global Exception Logging Middlewares
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<GlobalExceptionMiddleware>();
 
 app.UseAuthentication(); // Must come before Authorization
 app.UseAuthorization();

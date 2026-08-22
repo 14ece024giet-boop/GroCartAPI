@@ -1,8 +1,10 @@
-﻿using GroCartAPI.IService;
+using GroCartAPI.IService;
 using GroCartAPI.Models;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace GroCartAPI.Controllers
 {
@@ -17,6 +19,78 @@ namespace GroCartAPI.Controllers
             _basketService = basketService;
         }
 
+        // GET: api/basket (Authenticated user)
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> GetUserBasket()
+        {
+            string userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized(new ApiResponse<string>(false, "User is not authenticated"));
+
+            var basket = await _basketService.GetBasketAsync(userId);
+            if (basket == null || basket.BasketItems == null)
+            {
+                return Ok(new ApiResponse<List<object>>(true, "Basket is empty", new List<object>()));
+            }
+
+            var items = basket.BasketItems.Select(item => new
+            {
+                id = item.ProductId,
+                name = item.Product?.Name ?? "Product",
+                price = item.Product?.Price ?? 0,
+                discountPrice = item.Product?.DiscountPrice > 0 ? item.Product.DiscountPrice : (item.Product?.Price ?? 0),
+                imageUrl = item.Product?.ImageUrl ?? "",
+                quantity = item.Quantity,
+                unitSize = item.Product?.UnitSize ?? "",
+                brandName = item.Product?.Brand?.Name ?? "",
+                categoryName = item.Product?.Category?.Name ?? ""
+            }).ToList();
+
+            return Ok(new ApiResponse<object>(true, "Basket retrieved successfully", items));
+        }
+
+        // POST: api/basket/items (Authenticated user)
+        [Authorize]
+        [HttpPost("items")]
+        public async Task<IActionResult> AddOrUpdateItemAuth([FromBody] BasketItemRequest request)
+        {
+            string userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized(new ApiResponse<string>(false, "User is not authenticated"));
+
+            await _basketService.AddOrUpdateItemAsync(userId, request.ProductId, request.Quantity);
+            return Ok(new ApiResponse<string>(true, "Cart updated successfully"));
+        }
+
+        // DELETE: api/basket/items/{productId} (Authenticated user)
+        [Authorize]
+        [HttpDelete("items/{productId}")]
+        public async Task<IActionResult> RemoveItemAuth(int productId)
+        {
+            string userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized(new ApiResponse<string>(false, "User is not authenticated"));
+
+            await _basketService.RemoveItemAsync(userId, productId);
+            return Ok(new ApiResponse<string>(true, "Item removed successfully"));
+        }
+
+        // DELETE: api/basket (Authenticated user)
+        [Authorize]
+        [HttpDelete]
+        public async Task<IActionResult> ClearBasketAuth()
+        {
+            string userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized(new ApiResponse<string>(false, "User is not authenticated"));
+
+            await _basketService.ClearBasketAsync(userId);
+            return Ok(new ApiResponse<string>(true, "Basket cleared successfully"));
+        }
+
+        // --- Parameterized Endpoints (for direct userId access) ---
+
         [HttpGet("{userId}")]
         public async Task<IActionResult> GetBasket(string userId)
         {
@@ -26,12 +100,7 @@ namespace GroCartAPI.Controllers
                 if (basket == null)
                     return NotFound(new ApiResponse<object>(false, "Basket not found."));
 
-                var response = new ApiResponse<Basket>(
-                    success: true,
-                    message: "Basket retrieved successfully.",
-                    data: basket
-                );
-                return Ok(response);
+                return Ok(new ApiResponse<Basket>(true, "Basket retrieved successfully.", basket));
             }
             catch (Exception ex)
             {
@@ -46,12 +115,7 @@ namespace GroCartAPI.Controllers
             try
             {
                 await _basketService.AddOrUpdateItemAsync(userId, request.ProductId, request.Quantity);
-
-                var response = new ApiResponse<object>(
-                    success: true,
-                    message: "Item added/updated successfully."
-                );
-                return Ok(response);
+                return Ok(new ApiResponse<object>(true, "Item added/updated successfully."));
             }
             catch (Exception ex)
             {
@@ -66,12 +130,7 @@ namespace GroCartAPI.Controllers
             try
             {
                 await _basketService.RemoveItemAsync(userId, productId);
-
-                var response = new ApiResponse<object>(
-                    success: true,
-                    message: "Item removed successfully."
-                );
-                return Ok(response);
+                return Ok(new ApiResponse<object>(true, "Item removed successfully."));
             }
             catch (Exception ex)
             {
@@ -86,12 +145,7 @@ namespace GroCartAPI.Controllers
             try
             {
                 await _basketService.ClearBasketAsync(userId);
-
-                var response = new ApiResponse<object>(
-                    success: true,
-                    message: "Basket cleared successfully."
-                );
-                return Ok(response);
+                return Ok(new ApiResponse<object>(true, "Basket cleared successfully."));
             }
             catch (Exception ex)
             {

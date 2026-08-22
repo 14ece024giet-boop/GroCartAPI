@@ -1,4 +1,5 @@
-﻿using GroCartAPI.Models.ProCatBranOrdAddPay;
+using GroCartAPI.Models;
+using GroCartAPI.Models.ProCatBranOrdAddPay;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,10 +25,23 @@ namespace GroCartAPI.Database
         public DbSet<UserAddress> UserAddresses { get; set; }
         public DbSet<DeliveryPointAddress> DeliveryPointAddresses { get; set; }
         public DbSet<Seller> Sellers { get; set; }
+        public DbSet<ApiErrorLog> ApiErrorLogs { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
+
+            // ===============================
+            // ApiErrorLog Indexes
+            // ===============================
+            builder.Entity<ApiErrorLog>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.HasIndex(e => e.CorrelationId);
+                entity.HasIndex(e => e.Timestamp);
+                entity.HasIndex(e => e.StatusCode);
+                entity.HasIndex(e => e.RequestPath);
+            });
 
             // ===============================
             // RefreshToken → ApplicationUser

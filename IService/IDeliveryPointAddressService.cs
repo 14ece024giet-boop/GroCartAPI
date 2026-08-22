@@ -1,11 +1,18 @@
 ﻿using GroCartAPI.Models.ProCatBranOrdAddPay;
+using GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Delivery;
 
 namespace GroCartAPI.IService
 {
     public interface IDeliveryPointAddressService
     {
-        Task<IEnumerable<DeliveryPointAddress>> GetAllDeliveryPointsAsync();
-        Task<DeliveryPointAddress?> GetDeliveryPointByIdAsync(int id);
-        Task AddDeliveryPointAsync(DeliveryPointAddress address);
+        Task<IEnumerable<DeliveryPointDto>> GetAllAsync();
+
+        Task<DeliveryPointDto?> GetByIdAsync(int id);
+
+        Task AddAsync(CreateDeliveryPointDto dto);
+
+        Task<bool> UpdateAsync(int id, UpdateDeliveryPointDto dto);
+
+        Task<bool> DeleteAsync(int id);
     }
 }

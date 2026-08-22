@@ -1,4 +1,4 @@
-﻿using GroCartAPI.Database;
+using GroCartAPI.Database;
 using GroCartAPI.IService;
 using GroCartAPI.Models;
 using GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Account;
@@ -35,15 +35,15 @@ namespace GroCartAPI.Service
         // 🔹 Register + Verify OTP
         public async Task<TokenResponseDto> VerifyOtpAndRegisterAsync(RegisterUserRequest request)
         {
-            var isValid = await _otpService.VerifyOtpAsync(request.PhoneNumber, request.Otp);
-            if (!isValid)
-                throw new UnauthorizedAccessException("Invalid OTP");
+            //var isValid = await _otpService.VerifyOtpAsync(request.PhoneNumber, request.Otp);
+            //if (!isValid)
+            //    throw new UnauthorizedAccessException("Invalid OTP");
 
             var existingUser = _userManager.Users
                 .FirstOrDefault(u => u.PhoneNumber == request.PhoneNumber);
 
             if (existingUser != null)
-                throw new Exception("User already exists");
+                throw new InvalidOperationException("An account already exists with this phone number. Please sign in instead.");
 
             var user = new ApplicationUser
             {
@@ -54,7 +54,15 @@ namespace GroCartAPI.Service
                 IsPhoneVerified = true
             };
 
-            var result = await _userManager.CreateAsync(user, request.PhoneNumber);
+            IdentityResult result;
+            if (!string.IsNullOrWhiteSpace(request.Password))
+            {
+                result = await _userManager.CreateAsync(user, request.Password);
+            }
+            else
+            {
+                result = await _userManager.CreateAsync(user);
+            }
 
             if (!result.Succeeded)
                 throw new Exception(string.Join(", ", result.Errors.Select(e => e.Description)));

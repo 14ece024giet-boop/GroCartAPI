@@ -1,4 +1,4 @@
-﻿using GroCartAPI.IRepository;
+using GroCartAPI.IRepository;
 using GroCartAPI.IService;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
 
@@ -20,7 +20,7 @@ namespace GroCartAPI.Service
         public async Task<int> CreateAddressAsync(CreateUserAddressDto dto, string userId)
         {
             // Validate delivery point exists
-            var dp = await _deliveryPointAddressService.GetDeliveryPointByIdAsync(dto.DeliveryPointId);
+            var dp = await _deliveryPointAddressService.GetByIdAsync(dto.DeliveryPointId);
             if (dp == null)
             {
                 throw new Exception("Invalid delivery point.");
@@ -47,12 +47,11 @@ namespace GroCartAPI.Service
 
             return new UserAddressDto
             {
-                UserName = addr.User.Name + addr.User.NormalizedUserName,
+                UserName = (addr.User?.Name ?? "") + (!string.IsNullOrEmpty(addr.User?.NormalizedUserName) ? " " + addr.User.NormalizedUserName : ""),
                 DeliveryPointId = addr.DeliveryPointId,
-                PhoneNumber = addr.User.PhoneNumber,
+                PhoneNumber = addr.User?.PhoneNumber ?? "",
                 RoomNumber = addr.RoomNumber,
-                DeliveryPointAddress = addr.DeliveryPointAddress.Name
-
+                DeliveryPointAddress = addr.DeliveryPointAddress?.Name ?? ""
             };
         }
 
@@ -66,7 +65,7 @@ namespace GroCartAPI.Service
                 throw new Exception("Address not found or no permission.");
             }
 
-            var dp = await _deliveryPointAddressService.GetDeliveryPointByIdAsync(dto.DeliveryPointId);
+            var dp = await _deliveryPointAddressService.GetByIdAsync(dto.DeliveryPointId);
             if (dp == null)
             {
                 throw new Exception("Invalid delivery point.");

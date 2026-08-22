@@ -1,4 +1,4 @@
-﻿using GroCartAPI.Database;
+using GroCartAPI.Database;
 using GroCartAPI.IService;
 using GroCartAPI.Models;
 using Microsoft.AspNetCore.Identity;
@@ -39,14 +39,14 @@ public class TokenService : ITokenService
         }
 
         var key = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes(_config["Jwt:SecretKey"])
+            Encoding.UTF8.GetBytes(_config["JwtSettings:SecretKey"] ?? _config["Jwt:SecretKey"] ?? throw new ArgumentNullException("JwtSettings:SecretKey"))
         );
 
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var token = new JwtSecurityToken(
-            issuer: _config["Jwt:Issuer"],
-            audience: _config["Jwt:Audience"],
+            issuer: _config["JwtSettings:Issuer"] ?? _config["Jwt:Issuer"],
+            audience: _config["JwtSettings:Audience"] ?? _config["Jwt:Audience"],
             claims: claims,
             expires: DateTime.UtcNow.AddHours(2),
             signingCredentials: creds
