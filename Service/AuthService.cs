@@ -12,17 +12,20 @@ namespace GroCartAPI.Service
         private readonly IOtpService _otpService;
         private readonly ITokenService _tokenService;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly RoleManager<IdentityRole> _roleManager;
         private readonly IHttpContextAccessor _httpContextAccessor;
 
         public AuthService(
             IOtpService otpService,
             ITokenService tokenService,
             UserManager<ApplicationUser> userManager,
+            RoleManager<IdentityRole> roleManager,
             IHttpContextAccessor httpContextAccessor)
         {
             _otpService = otpService;
             _tokenService = tokenService;
             _userManager = userManager;
+            _roleManager = roleManager;
             _httpContextAccessor = httpContextAccessor;
         }
 
@@ -35,10 +38,6 @@ namespace GroCartAPI.Service
         // 🔹 Register + Verify OTP
         public async Task<TokenResponseDto> VerifyOtpAndRegisterAsync(RegisterUserRequest request)
         {
-            //var isValid = await _otpService.VerifyOtpAsync(request.PhoneNumber, request.Otp);
-            //if (!isValid)
-            //    throw new UnauthorizedAccessException("Invalid OTP");
-
             var existingUser = _userManager.Users
                 .FirstOrDefault(u => u.PhoneNumber == request.PhoneNumber);
 
@@ -67,7 +66,14 @@ namespace GroCartAPI.Service
             if (!result.Succeeded)
                 throw new Exception(string.Join(", ", result.Errors.Select(e => e.Description)));
 
-            await _userManager.AddToRoleAsync(user, "User");
+            // 🟢 Auto-Ensure Role Exists in SQL DB before assigning
+            string defaultRole = "Customer";
+            if (!await _roleManager.RoleExistsAsync(defaultRole))
+            {
+                await _roleManager.CreateAsync(new IdentityRole(defaultRole));
+            }
+
+            await _userManager.AddToRoleAsync(user, defaultRole);
 
             return await GenerateTokensAsync(user);
         }
@@ -75,10 +81,6 @@ namespace GroCartAPI.Service
         // 🔹 Login with OTP
         public async Task<TokenResponseDto> LoginWithOtpAsync(LoginOtpRequest request)
         {
-            //var isValid = await _otpService.VerifyOtpAsync(request.PhoneNumber, request.Otp);
-            //if (!isValid)
-            //    throw new UnauthorizedAccessException("Invalid OTP");
-
             var user = _userManager.Users
                 .FirstOrDefault(u => u.PhoneNumber == request.PhoneNumber);
 
@@ -119,5 +121,4 @@ namespace GroCartAPI.Service
             await _tokenService.RevokeRefreshTokenAsync(refreshToken);
         }
     }
-
 }

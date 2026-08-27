@@ -1,4 +1,4 @@
-﻿using GroCartAPI.Database;
+using GroCartAPI.Database;
 using GroCartAPI.IRepository;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
@@ -19,7 +19,8 @@ namespace GroCartAPI.Repository
         public async Task<List<TResult>> GetAsync<TResult>(
          Expression<Func<T, bool>>? filter,
          Expression<Func<T, TResult>> selector,
-         Func<IQueryable<T>, IQueryable<T>>? include = null)
+         Func<IQueryable<T>, IQueryable<T>>? include = null,
+         int? take = null)
         {
             IQueryable<T> query = _dbSet;
 
@@ -30,6 +31,10 @@ namespace GroCartAPI.Repository
             // Apply includes
             if (include != null)
                 query = include(query);
+
+            // Apply take limit for fast performance
+            if (take.HasValue && take.Value > 0)
+                query = query.Take(take.Value);
 
             // Apply projection
             return await query.Select(selector).ToListAsync();

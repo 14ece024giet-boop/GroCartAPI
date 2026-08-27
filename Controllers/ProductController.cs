@@ -1,7 +1,6 @@
 using GroCartAPI.IService;
 using GroCartAPI.Models;
 using GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product;
-using GroCartAPI.Service;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -19,18 +18,48 @@ namespace GroCartAPI.Controllers
             _service = service;
         }
 
-        // 🔥 HOME SCREEN API
+        // 🔥 HOME SCREEN API WITH RICH MULTI-CATEGORY SECTIONS
         [HttpGet("home-screen")]
         public async Task<IActionResult> GetHomeScreenProducts()
         {
-            var bestSelling = await _service.GetProductsAsync(new ProductQuery { IsBestSelling = true });
-            var exclusive = await _service.GetProductsAsync(new ProductQuery { IsExclusive = true });
+            var bestSelling = await _service.GetProductsAsync(new ProductQuery { IsBestSelling = true, Take = 20 });
+            var exclusive = await _service.GetProductsAsync(new ProductQuery { IsExclusive = true, Take = 20 });
+            var dairy = await _service.GetProductsAsync(new ProductQuery { SearchTerm = "Milk", Take = 15 });
+            var snacks = await _service.GetProductsAsync(new ProductQuery { SearchTerm = "Chips", Take = 15 });
+            var staples = await _service.GetProductsAsync(new ProductQuery { SearchTerm = "Atta", Take = 15 });
+            var instant = await _service.GetProductsAsync(new ProductQuery { SearchTerm = "Noodles", Take = 15 });
 
             return Ok(new ApiResponse<object>(true, "Home products fetched successfully", new
             {
                 bestSellingItems = bestSelling,
-                exclusiveItems = exclusive
+                exclusiveItems = exclusive,
+                dairyItems = dairy,
+                snackItems = snacks,
+                stapleItems = staples,
+                instantItems = instant
             }));
+        }
+
+        // 🔍 SINGLE PRODUCT DETAILS BY ID
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetProductById(int id)
+        {
+            var product = await _service.GetProductByIdAsync(id);
+            if (product == null)
+                return NotFound(new ApiResponse<object>(false, "Product not found", null));
+
+            return Ok(new ApiResponse<ProductDetailsDto>(true, "Product details fetched successfully", product));
+        }
+
+        // 🍞 FREQUENTLY BOUGHT TOGETHER SMART BUNDLE API
+        [HttpGet("{id}/frequently-bought")]
+        public async Task<IActionResult> GetFrequentlyBoughtBundle(int id)
+        {
+            var bundle = await _service.GetFrequentlyBoughtBundleAsync(id);
+            if (bundle == null)
+                return NotFound(new ApiResponse<object>(false, "Product not found", null));
+
+            return Ok(new ApiResponse<FrequentlyBoughtBundleDto>(true, "Frequently bought bundle fetched successfully", bundle));
         }
 
         // 🔥 ONE API FOR EVERYTHING
@@ -48,7 +77,7 @@ namespace GroCartAPI.Controllers
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
             if (string.IsNullOrEmpty(userId))
-                return Unauthorized("User not authenticated.");
+                return Unauthorized("User not authorized.");
 
             var result = await _service.CreateProductAsync(dto, userId);
             return Ok(result);

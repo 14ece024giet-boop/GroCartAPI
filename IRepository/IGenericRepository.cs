@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 
 namespace GroCartAPI.IRepository
 {
@@ -7,7 +7,8 @@ namespace GroCartAPI.IRepository
         Task<List<TResult>> GetAsync<TResult>(
             Expression<Func<T, bool>>? filter = null,
             Expression<Func<T, TResult>> selector = null,
-            Func<IQueryable<T>, IQueryable<T>>? include = null
+            Func<IQueryable<T>, IQueryable<T>>? include = null,
+            int? take = null
         );
 
         Task<T?> GetByIdAsync(object id);

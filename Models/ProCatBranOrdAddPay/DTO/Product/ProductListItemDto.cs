@@ -1,4 +1,4 @@
-﻿namespace GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product
+namespace GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product
 {
     public class ProductListItemDto
     {
@@ -8,5 +8,7 @@
         public decimal Price { get; set; }
         public decimal DiscountPrice { get; set; }
         public string? BrandName { get; set; }
+        public string? UnitSize { get; set; }
+        public string? CategoryName { get; set; }
     }
 }

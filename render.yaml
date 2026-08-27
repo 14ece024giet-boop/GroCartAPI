@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: grocart-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore # Closest region to India for lowest latency
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ASPNETCORE_HTTP_PORTS
+        value: "8080"
+      - key: ConnectionStrings__DefaultConnection
+        sync: false # Set securely in Render dashboard
+      - key: JwtSettings__SecretKey
+        sync: false

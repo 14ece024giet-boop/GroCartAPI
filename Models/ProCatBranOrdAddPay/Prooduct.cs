@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace GroCartAPI.Models.ProCatBranOrdAddPay
@@ -33,13 +33,23 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
         public Guid SellerId { get; set; }
         public Seller? Seller { get; set; }
 
-        // -------- Pricing --------
+        // -------- Pricing & Safeguards --------
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal CostPrice { get; set; }
+
         [Required]
         [Column(TypeName = "decimal(18,2)")]
         public decimal Price { get; set; }
 
         [Column(TypeName = "decimal(18,2)")]
         public decimal DiscountPrice { get; set; }
+
+        [Column(TypeName = "decimal(5,2)")]
+        public decimal? MinMarginPercent { get; set; }
+
+        // -------- Inventory --------
+        public int StockQuantity { get; set; } = 100;
+        public int ReorderThreshold { get; set; } = 5;
 
         // -------- Additional Details --------
         [MaxLength(50)]
@@ -54,13 +64,7 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
         public bool IsBestSelling { get; set; } = false;
         public bool IsExclusive { get; set; } = false;
 
-        // -------- Future Extensions --------
-        // public bool IsNewArrival { get; set; }
-        // public bool IsFeatured { get; set; }
-        // public bool IsRecommended { get; set; }
-        // public bool IsFlashSale { get; set; }
-        // public DateTime? FlashSaleEndTime { get; set; }
-        // public bool IsSubscriptionEligible { get; set; }
-        // public double? AverageRating { get; set; }
+        // -------- Variants --------
+        public ICollection<ProductVariant> Variants { get; set; } = new List<ProductVariant>();
     }
 }
