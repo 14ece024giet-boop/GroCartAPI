@@ -83,7 +83,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<JwtTokenHelper>();
-builder.Services.AddScoped<IOtpService, TwilioOtpService>();
+// 🆓 Free zero-cost OTP Service (No Twilio purchase required for UAT / Prod)
+builder.Services.AddScoped<IOtpService, MockOtpService>();
 builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ITokenService, TokenService>();
