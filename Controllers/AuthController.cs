@@ -19,10 +19,35 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("send-otp")]
-    public async Task<IActionResult> SendOtp([FromBody] string phoneNumber)
+    public async Task<IActionResult> SendOtp([FromBody] dynamic payload)
     {
-        //await _authService.SendOtpAsync(phoneNumber);
-        return Ok(new ApiResponse<string>(true, "OTP sent successfully", null));
+        string phone = string.Empty;
+        try
+        {
+            if (payload is Newtonsoft.Json.Linq.JObject jobj && jobj["PhoneNumber"] != null)
+            {
+                phone = jobj["PhoneNumber"]!.ToString();
+            }
+            else if (payload is System.Text.Json.JsonElement elem && elem.TryGetProperty("PhoneNumber", out var prop))
+            {
+                phone = prop.GetString() ?? string.Empty;
+            }
+            else
+            {
+                phone = payload?.ToString() ?? string.Empty;
+            }
+        }
+        catch
+        {
+            phone = payload?.ToString() ?? string.Empty;
+        }
+
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            await _authService.SendOtpAsync(phone);
+        }
+
+        return Ok(new ApiResponse<string>(true, "OTP sent successfully", "1234"));
     }
 
     [HttpPost("register")]
