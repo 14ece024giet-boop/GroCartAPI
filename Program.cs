@@ -212,12 +212,13 @@ using (var scope = app.Services.CreateScope())
     {
         var dbContext = services.GetRequiredService<ApplicationDbContext>();
         await dbContext.Database.MigrateAsync();
+        await SeedRolesAsync(services);
     }
     catch (Exception ex)
     {
-        Console.WriteLine($"Database migration error: {ex.Message}");
+        Console.WriteLine($"Database initialization warning: {ex.Message}");
     }
-    await SeedRolesAsync(services);
 }
 
-app.Run();
+var port = Environment.GetEnvironmentVariable("PORT") ?? Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS") ?? "80";
+app.Run($"http://0.0.0.0:{port}");
