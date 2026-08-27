@@ -14,6 +14,9 @@ FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /app
 EXPOSE 80
 EXPOSE 443
+EXPOSE 8080
+
+ENV DOTNET_USE_POLLING_FILE_WATCHER=true
 
 COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "GroCartAPI.dll"]

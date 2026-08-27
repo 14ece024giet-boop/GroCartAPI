@@ -12,6 +12,9 @@ using GroCartAPI.Extensions;
 using Microsoft.OpenApi.Models;
 using Newtonsoft.Json;
 
+// 🔧 Fix Linux inotify instance limit on shared cloud containers (Render / Docker)
+Environment.SetEnvironmentVariable("DOTNET_USE_POLLING_FILE_WATCHER", "true");
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
