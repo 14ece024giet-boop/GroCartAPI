@@ -1,4 +1,4 @@
-﻿using GroCartAPI.Models.Constants;
+using GroCartAPI.Models.Constants;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,6 +19,7 @@ namespace GroCartAPI.IService
         Task<bool> ResendOtp(int orderId);
         Task<string> UploadImageAsync(IFormFile file, string fileName );
         Task<Order> UpdateOrderAsync(Order order);
+        Task<PaginatedOrdersDto> GetMyOrdersAsync(string userId, string? status, int page, int pageSize);
 
     }
 }

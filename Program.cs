@@ -135,10 +135,21 @@ builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepositor
 
 builder.Services.AddJwtAuthentication(builder.Configuration);
 
-FirebaseApp.Create(new AppOptions()
+try
 {
-    Credential = GoogleCredential.FromFile("firebaseKey.json"),
-});
+    var firebaseKeyPath = Path.Combine(builder.Environment.ContentRootPath, "firebaseKey.json");
+    if (File.Exists(firebaseKeyPath) && FirebaseApp.DefaultInstance == null)
+    {
+        FirebaseApp.Create(new AppOptions()
+        {
+            Credential = GoogleCredential.FromFile(firebaseKeyPath),
+        });
+    }
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"Firebase initialization skipped/failed: {ex.Message}");
+}
 
 builder.Services.AddHealthChecks();
 
@@ -172,11 +183,14 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// Enable Swagger in Development and UAT environments
-if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("UAT"))
+// Enable Swagger
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("UAT") || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("PORT")))
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "GroCart API v1");
+    });
 }
 
 if (!app.Environment.IsDevelopment())
@@ -231,5 +245,13 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-var port = Environment.GetEnvironmentVariable("PORT") ?? Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS") ?? "80";
-app.Run($"http://0.0.0.0:{port}");
+// 🌐 Dynamic Port Handling (Honors launchSettings locally, uses PORT on Cloud/Docker)
+var port = Environment.GetEnvironmentVariable("PORT") ?? Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS");
+if (!string.IsNullOrEmpty(port))
+{
+    app.Run($"http://0.0.0.0:{port}");
+}
+else
+{
+    app.Run(); // Respects launchSettings.json (http://0.0.0.0:5000 / https://0.0.0.0:7287)
+}

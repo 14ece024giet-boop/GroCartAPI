@@ -361,3 +361,9 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# GroCart Secrets & Local Keys
+firebaseKey.json
+*.local.json
+.env
+.env.local

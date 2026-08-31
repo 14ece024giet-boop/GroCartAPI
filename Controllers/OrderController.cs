@@ -89,6 +89,18 @@ namespace GroCartAPI.Controllers
             return Ok(new ApiResponse<OrderResponseDto>(true, "Order placed successfully", response));
         }
 
+        [Authorize]
+        [HttpGet("my-orders")]
+        public async Task<IActionResult> GetMyOrders([FromQuery] string? status = "all", [FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized(new ApiResponse<string>(false, "User is not authenticated"));
+
+            var result = await _orderService.GetMyOrdersAsync(userId, status, page, pageSize);
+            return Ok(new ApiResponse<PaginatedOrdersDto>(true, "My orders retrieved successfully", result));
+        }
+
         [HttpPost("Shiped")]
         public async Task<IActionResult> MarkAsShipped(int orderId)
         {

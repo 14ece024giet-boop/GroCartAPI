@@ -1,6 +1,7 @@
-﻿using GroCartAPI.Database;
+using GroCartAPI.Database;
 using GroCartAPI.IRepository;
 using GroCartAPI.IService;
+using GroCartAPI.Models.Constants;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
 using GroCartAPI.Utility.StaticClass;
 using Microsoft.EntityFrameworkCore;
@@ -82,7 +83,50 @@ namespace GroCartAPI.Repository
                 .Where(o => o.UserId == userId)
                 .Include(o => o.OrderItems)
                 .ThenInclude(i => i.Product)
+                .OrderByDescending(o => o.OrderDate)
                 .ToListAsync();
+        }
+
+        public async Task<(List<Order> Orders, int TotalCount)> GetMyOrdersFilteredAsync(string userId, string? status, int page, int pageSize)
+        {
+            var query = _context.Orders
+                .Where(o => o.UserId == userId)
+                .Include(o => o.UserAddress)
+                    .ThenInclude(ua => ua.DeliveryPointAddress)
+                .Include(o => o.OrderItems)
+                    .ThenInclude(i => i.Product)
+                .AsQueryable();
+
+            if (!string.IsNullOrEmpty(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))
+            {
+                var normStatus = status.ToLower().Trim();
+                if (normStatus == "ongoing" || normStatus == "active")
+                {
+                    query = query.Where(o => o.Status == OrderStatus.StoreConfirmation ||
+                                             o.Status == OrderStatus.StoreReady ||
+                                             o.Status == OrderStatus.OnTheWay);
+                }
+                else if (normStatus == "delivered" || normStatus == "completed")
+                {
+                    query = query.Where(o => o.Status == OrderStatus.Completed);
+                }
+                else if (normStatus == "cancelled" || normStatus == "canceled")
+                {
+                    query = query.Where(o => o.Status == OrderStatus.CanceledByUser ||
+                                             o.Status == OrderStatus.CanceledByStore ||
+                                             o.Status == OrderStatus.ReturnByUser);
+                }
+            }
+
+            int totalCount = await query.CountAsync();
+
+            var orders = await query
+                .OrderByDescending(o => o.OrderDate)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (orders, totalCount);
         }
 
         public async Task SaveChangesAsync()

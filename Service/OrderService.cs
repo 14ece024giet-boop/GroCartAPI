@@ -310,5 +310,103 @@ namespace GroCartAPI.Service
         {
           return await  _orderRepository.UpdateOrderAsync(order);
         }
+
+        public async Task<PaginatedOrdersDto> GetMyOrdersAsync(string userId, string? status, int page, int pageSize)
+        {
+            if (page < 1) page = 1;
+            if (pageSize < 1) pageSize = 10;
+
+            var (orders, totalCount) = await _orderRepository.GetMyOrdersFilteredAsync(userId, status, page, pageSize);
+
+            var dtos = orders.Select(o =>
+            {
+                var items = o.OrderItems?.Select(oi => new MyOrderItemDto
+                {
+                    ProductId = oi.ProductId,
+                    ProductName = oi.Product?.Name ?? "Grocery Item",
+                    ProductImage = oi.Product?.ImageUrl,
+                    Quantity = oi.Quantity,
+                    UnitPrice = oi.UnitPrice
+                }).ToList() ?? new List<MyOrderItemDto>();
+
+                var itemCount = items.Sum(i => i.Quantity);
+
+                string itemsSummary = "";
+                if (items.Count > 0)
+                {
+                    var firstFew = items.Take(2).Select(i => $"{i.ProductName} x {i.Quantity}");
+                    itemsSummary = string.Join(", ", firstFew);
+                    if (items.Count > 2)
+                    {
+                        itemsSummary += $" (+{items.Count - 2} more)";
+                    }
+                }
+
+                var (statusText, statusColor) = GetStatusDisplay(o.Status);
+
+                string? deliveryAddress = null;
+                if (o.UserAddress != null)
+                {
+                    var dp = o.UserAddress.DeliveryPointAddress;
+                    deliveryAddress = $"Room {o.UserAddress.RoomNumber}";
+                    if (dp != null)
+                    {
+                        deliveryAddress += $", {dp.Name}";
+                        if (!string.IsNullOrEmpty(dp.Address))
+                        {
+                            deliveryAddress += $" ({dp.Address})";
+                        }
+                    }
+                }
+
+                return new MyOrderSummaryDto
+                {
+                    Id = o.Id,
+                    OrderNumber = $"GC-{o.Id.ToString().PadLeft(5, '0')}",
+                    OrderDate = o.OrderDate,
+                    FormattedDate = o.OrderDate.ToString("dd MMM yyyy"),
+                    FormattedTime = o.OrderDate.ToString("hh:mm tt"),
+                    Status = o.Status,
+                    StatusText = statusText,
+                    StatusColor = statusColor,
+                    DeliveryType = o.DeliveryType ?? "Standard",
+                    Subtotal = o.Subtotal,
+                    Discount = o.Discount,
+                    DeliveryFee = o.DeliveryFee,
+                    TotalAmount = o.TotalAmount,
+                    ItemCount = itemCount,
+                    ItemsSummary = itemsSummary,
+                    DeliveryAddress = deliveryAddress,
+                    OrderQRCode = o.OrderQRCode,
+                    Items = items
+                };
+            }).ToList();
+
+            return new PaginatedOrdersDto
+            {
+                Orders = dtos,
+                TotalCount = totalCount,
+                Page = page,
+                PageSize = pageSize,
+                HasMore = (page * pageSize) < totalCount
+            };
+        }
+
+        private static (string Text, string Color) GetStatusDisplay(OrderStatus status)
+        {
+            return status switch
+            {
+                OrderStatus.StoreConfirmation => ("Order Placed", "#D97706"), // Amber
+                OrderStatus.StoreReady => ("Packing Ready", "#D97706"), // Amber
+                OrderStatus.OnTheWay => ("Out for Delivery", "#2563EB"), // Blue
+                OrderStatus.Completed => ("Delivered", "#059669"), // Emerald Green
+                OrderStatus.CanceledByUser => ("Cancelled by You", "#DC2626"), // Red
+                OrderStatus.CanceledByStore => ("Cancelled by Store", "#DC2626"), // Red
+                OrderStatus.ReturnByUser => ("Returned", "#DC2626"), // Red
+                OrderStatus.Paid => ("Paid", "#059669"),
+                OrderStatus.COD => ("Cash on Delivery", "#475569"),
+                _ => ("Processing", "#475569")
+            };
+        }
     }
 }
