@@ -19,4 +19,5 @@ EXPOSE 8080
 ENV DOTNET_USE_POLLING_FILE_WATCHER=true
 
 COPY --from=build /app/publish .
+COPY wwwroot ./wwwroot
 ENTRYPOINT ["dotnet", "GroCartAPI.dll"]

@@ -45,7 +45,17 @@ namespace GroCartAPI.Service
             var baseUrl = "https://grocart-api-uat.onrender.com";
             if (request != null && request.Host.HasValue)
             {
-                var scheme = string.IsNullOrEmpty(request.Scheme) ? "https" : request.Scheme;
+                var scheme = "https";
+                if (request.Headers.TryGetValue("X-Forwarded-Proto", out var proto) && !string.IsNullOrEmpty(proto))
+                {
+                    scheme = proto.ToString();
+                }
+                else if (request.Host.Value.Contains("localhost", StringComparison.OrdinalIgnoreCase) ||
+                         request.Host.Value.StartsWith("10.") ||
+                         request.Host.Value.StartsWith("192.168."))
+                {
+                    scheme = string.IsNullOrEmpty(request.Scheme) ? "http" : request.Scheme;
+                }
                 baseUrl = $"{scheme}://{request.Host.Value}";
             }
 
