@@ -24,10 +24,18 @@ namespace GroCartAPI.Controllers
         {
             var bestSelling = await _service.GetProductsAsync(new ProductQuery { IsBestSelling = true, Take = 20 });
             var exclusive = await _service.GetProductsAsync(new ProductQuery { IsExclusive = true, Take = 20 });
+            
             var dairy = await _service.GetProductsAsync(new ProductQuery { SearchTerm = "Milk", Take = 15 });
+            if (dairy.Count == 0) dairy = await _service.GetProductsAsync(new ProductQuery { CategoryId = 1, Take = 15 });
+
             var snacks = await _service.GetProductsAsync(new ProductQuery { SearchTerm = "Chips", Take = 15 });
+            if (snacks.Count == 0) snacks = await _service.GetProductsAsync(new ProductQuery { CategoryId = 4, Take = 15 });
+
             var staples = await _service.GetProductsAsync(new ProductQuery { SearchTerm = "Atta", Take = 15 });
+            if (staples.Count == 0) staples = await _service.GetProductsAsync(new ProductQuery { CategoryId = 3, Take = 15 });
+
             var instant = await _service.GetProductsAsync(new ProductQuery { SearchTerm = "Noodles", Take = 15 });
+            if (instant.Count == 0) instant = await _service.GetProductsAsync(new ProductQuery { CategoryId = 7, Take = 15 });
 
             return Ok(new ApiResponse<object>(true, "Home products fetched successfully", new
             {

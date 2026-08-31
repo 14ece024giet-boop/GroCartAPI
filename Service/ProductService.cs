@@ -14,17 +14,50 @@ namespace GroCartAPI.Service
         private readonly IGenericRepository<Seller> _sellerRepository;
         private readonly ApplicationDbContext _dbContext;
         private readonly ISearchSynonymService _synonymService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         public ProductService(
             IGenericRepository<Product> productRepository,
             IGenericRepository<Seller> sellerRepository,
             ApplicationDbContext dbContext,
-            ISearchSynonymService synonymService)
+            ISearchSynonymService synonymService,
+            IHttpContextAccessor httpContextAccessor)
         {
             _productRepository = productRepository;
             _sellerRepository = sellerRepository;
             _dbContext = dbContext;
             _synonymService = synonymService;
+            _httpContextAccessor = httpContextAccessor;
+        }
+
+        private string? ResolveImageUrl(string? rawUrl)
+        {
+            if (string.IsNullOrWhiteSpace(rawUrl)) return rawUrl;
+
+            // If it's already an external CDN (Cloudinary, Unsplash), return as is
+            if (rawUrl.Contains("cloudinary.com", StringComparison.OrdinalIgnoreCase) ||
+                rawUrl.Contains("unsplash.com", StringComparison.OrdinalIgnoreCase))
+            {
+                return rawUrl;
+            }
+
+            var request = _httpContextAccessor?.HttpContext?.Request;
+            var baseUrl = "https://grocart-api-uat.onrender.com";
+            if (request != null && request.Host.HasValue)
+            {
+                var scheme = string.IsNullOrEmpty(request.Scheme) ? "https" : request.Scheme;
+                baseUrl = $"{scheme}://{request.Host.Value}";
+            }
+
+            // Extract relative /uploads/... path
+            var uploadsIndex = rawUrl.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
+            if (uploadsIndex >= 0)
+            {
+                var relativePath = rawUrl.Substring(uploadsIndex);
+                return $"{baseUrl}{relativePath}";
+            }
+
+            return rawUrl;
         }
 
         public async Task<List<Models.ProCatBranOrdAddPay.DTO.Product.ProductListItemDto>> GetProductsAsync(ProductQuery query)
@@ -103,7 +136,7 @@ namespace GroCartAPI.Service
                 }
             }
 
-            return await dbQuery
+            var list = await dbQuery
                 .Take(takeLimit)
                 .Select(p => new Models.ProCatBranOrdAddPay.DTO.Product.ProductListItemDto
                 {
@@ -117,6 +150,13 @@ namespace GroCartAPI.Service
                     CategoryName = p.Category != null ? p.Category.Name : ""
                 })
                 .ToListAsync();
+
+            foreach (var item in list)
+            {
+                item.ImageUrl = ResolveImageUrl(item.ImageUrl);
+            }
+
+            return list;
         }
 
         public async Task<ProductDetailsDto?> GetProductByIdAsync(int id)
@@ -172,21 +212,32 @@ namespace GroCartAPI.Service
                 });
             }
 
-            return new ProductDetailsDto
+            decimal discountPercent = basePrice > 0 && baseDiscount < basePrice
+                ? Math.Round(((basePrice - baseDiscount) / basePrice) * 100, 0)
+                : 0;
+
+            string savingsText = basePrice > baseDiscount
+                ? $"Save ₹{Math.Round(basePrice - baseDiscount, 2)}"
+                : "Best Price";
+
+            var resolvedImg = ResolveImageUrl(product.ImageUrl);
+            var detailsDto = new ProductDetailsDto
             {
                 Id = product.Id,
                 Name = product.Name,
                 Description = string.IsNullOrEmpty(product.Description) ? $"{product.Name} - Premium quality grocery delivered fresh to your doorstep." : product.Description,
                 Price = product.Price,
                 DiscountPrice = product.DiscountPrice > 0 ? product.DiscountPrice : product.Price,
-                ImageUrl = product.ImageUrl,
-                UnitSize = product.UnitSize,
-                BrandName = product.Brand?.Name ?? "General",
-                CategoryName = product.Category?.Name ?? "Grocery",
+                ImageUrl = resolvedImg ?? "",
+                UnitSize = unit,
+                BrandName = product.Brand != null ? product.Brand.Name : "Generic",
+                CategoryName = product.Category != null ? product.Category.Name : "General",
                 IsBestSelling = product.IsBestSelling,
                 IsExclusive = product.IsExclusive,
                 Variants = variants
             };
+
+            return detailsDto;
         }
 
         public async Task<Models.ProCatBranOrdAddPay.DTO.Product.ProductCreateDto> CreateProductAsync(Models.ProCatBranOrdAddPay.DTO.Product.ProductCreateDto dto, string userId)
@@ -234,7 +285,7 @@ namespace GroCartAPI.Service
 
         public async Task<FrequentlyBoughtBundleDto?> GetFrequentlyBoughtBundleAsync(int productId)
         {
-            // 1. Fetch target product
+            // 1. Fetch the primary requested product
             var targetProduct = await _dbContext.Products
                 .Include(p => p.Brand)
                 .Include(p => p.Category)
@@ -242,28 +293,21 @@ namespace GroCartAPI.Service
 
             if (targetProduct == null) return null;
 
-            var mainDto = new Models.ProCatBranOrdAddPay.DTO.Product.ProductListItemDto
-            {
-                Id = targetProduct.Id,
-                Name = targetProduct.Name,
-                ImageUrl = targetProduct.ImageUrl,
-                Price = targetProduct.Price,
-                DiscountPrice = targetProduct.DiscountPrice > 0 ? targetProduct.DiscountPrice : targetProduct.Price,
-                BrandName = targetProduct.Brand?.Name ?? "",
-                UnitSize = targetProduct.UnitSize,
-                CategoryName = targetProduct.Category?.Name ?? ""
-            };
-
-            // 2. Try SQL Co-occurrence (Market Basket Analysis)
+            // 2. Data Mining: Query past orders containing this product
             var coOccurredProductIds = await _dbContext.OrderItems
-                .Where(oi => _dbContext.OrderItems.Where(x => x.ProductId == productId).Select(x => x.OrderId).Contains(oi.OrderId) && oi.ProductId != productId)
-                .GroupBy(oi => oi.ProductId)
+                .Where(oi => oi.ProductId == productId)
+                .Select(oi => oi.OrderId)
+                .Distinct()
+                .SelectMany(orderId => _dbContext.OrderItems
+                    .Where(oi => oi.OrderId == orderId && oi.ProductId != productId)
+                    .Select(oi => oi.ProductId))
+                .GroupBy(id => id)
                 .OrderByDescending(g => g.Count())
                 .Select(g => g.Key)
                 .Take(2)
                 .ToListAsync();
 
-            List<Product> bundleProducts = new();
+            List<Product> bundleProducts = new List<Product>();
 
             if (coOccurredProductIds.Count > 0)
             {
@@ -323,15 +367,27 @@ namespace GroCartAPI.Service
                 bundleProducts.AddRange(fallbackItems);
             }
 
-            var bundleDtos = bundleProducts.Select(p => new Models.ProCatBranOrdAddPay.DTO.Product.ProductListItemDto
+            var mainDto = new GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product.ProductListItemDto
+            {
+                Id = targetProduct.Id,
+                Name = targetProduct.Name,
+                ImageUrl = ResolveImageUrl(targetProduct.ImageUrl) ?? "",
+                Price = targetProduct.Price,
+                DiscountPrice = targetProduct.DiscountPrice > 0 ? targetProduct.DiscountPrice : targetProduct.Price,
+                BrandName = targetProduct.Brand?.Name ?? "",
+                UnitSize = targetProduct.UnitSize ?? "",
+                CategoryName = targetProduct.Category?.Name ?? ""
+            };
+
+            var bundleDtos = bundleProducts.Select(p => new GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product.ProductListItemDto
             {
                 Id = p.Id,
                 Name = p.Name,
-                ImageUrl = p.ImageUrl,
+                ImageUrl = ResolveImageUrl(p.ImageUrl) ?? "",
                 Price = p.Price,
                 DiscountPrice = p.DiscountPrice > 0 ? p.DiscountPrice : p.Price,
                 BrandName = p.Brand?.Name ?? "",
-                UnitSize = p.UnitSize,
+                UnitSize = p.UnitSize ?? "",
                 CategoryName = p.Category?.Name ?? ""
             }).ToList();
 
