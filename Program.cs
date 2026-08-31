@@ -270,6 +270,36 @@ using (var scope = app.Services.CreateScope())
             {
                 Console.WriteLine($"[Database] Tables already exist or info: {ex.Message}");
             }
+
+            // 🚀 Auto-seed 1,602 catalog items if Supabase is fresh
+            var seedPath = Path.Combine(app.Environment.ContentRootPath, "seed_catalog.sql");
+            if (File.Exists(seedPath))
+            {
+                var prodCount = await dbContext.Products.CountAsync();
+                if (prodCount == 0)
+                {
+                    Console.WriteLine("[Database] Seeding 1,602 products, categories, brands, and delivery points to Supabase...");
+                    var lines = await File.ReadAllLinesAsync(seedPath);
+                    int inserted = 0;
+                    foreach (var line in lines)
+                    {
+                        var trimmed = line.Trim();
+                        if (trimmed.StartsWith("INSERT INTO", StringComparison.OrdinalIgnoreCase))
+                        {
+                            try
+                            {
+                                await dbContext.Database.ExecuteSqlRawAsync(trimmed);
+                                inserted++;
+                            }
+                            catch (Exception insertEx)
+                            {
+                                Console.WriteLine($"[Seed Notice] Skipping statement: {insertEx.Message}");
+                            }
+                        }
+                    }
+                    Console.WriteLine($"[Database] {inserted} catalog items seeded to Supabase successfully!");
+                }
+            }
         }
         else
         {

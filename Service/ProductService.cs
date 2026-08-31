@@ -357,18 +357,22 @@ namespace GroCartAPI.Service
         {
             var startsWithMethod = typeof(string).GetMethod(nameof(string.StartsWith), new[] { typeof(string) })!;
             var containsMethod = typeof(string).GetMethod(nameof(string.Contains), new[] { typeof(string) })!;
+            var toLowerMethod = typeof(string).GetMethod(nameof(string.ToLower), Type.EmptyTypes)!;
 
-            if (term.Length <= 3)
+            var lowerField = Expression.Call(fieldProp, toLowerMethod);
+            var lowerTerm = term.ToLower();
+
+            if (lowerTerm.Length <= 3)
             {
-                var termConst = Expression.Constant(term, typeof(string));
-                var spaceBeforeConst = Expression.Constant(" " + term, typeof(string));
-                var spaceAfterConst = Expression.Constant(term + " ", typeof(string));
-                var pluralConst = Expression.Constant(term + "s", typeof(string));
+                var termConst = Expression.Constant(lowerTerm, typeof(string));
+                var spaceBeforeConst = Expression.Constant(" " + lowerTerm, typeof(string));
+                var spaceAfterConst = Expression.Constant(lowerTerm + " ", typeof(string));
+                var pluralConst = Expression.Constant(lowerTerm + "s", typeof(string));
 
-                var startsWith = Expression.Call(fieldProp, startsWithMethod, termConst);
-                var containsSpaceBefore = Expression.Call(fieldProp, containsMethod, spaceBeforeConst);
-                var containsSpaceAfter = Expression.Call(fieldProp, containsMethod, spaceAfterConst);
-                var containsPlural = Expression.Call(fieldProp, containsMethod, pluralConst);
+                var startsWith = Expression.Call(lowerField, startsWithMethod, termConst);
+                var containsSpaceBefore = Expression.Call(lowerField, containsMethod, spaceBeforeConst);
+                var containsSpaceAfter = Expression.Call(lowerField, containsMethod, spaceAfterConst);
+                var containsPlural = Expression.Call(lowerField, containsMethod, pluralConst);
 
                 return Expression.OrElse(
                     Expression.OrElse(startsWith, containsSpaceBefore),
@@ -377,8 +381,8 @@ namespace GroCartAPI.Service
             }
             else
             {
-                var termConst = Expression.Constant(term, typeof(string));
-                return Expression.Call(fieldProp, containsMethod, termConst);
+                var termConst = Expression.Constant(lowerTerm, typeof(string));
+                return Expression.Call(lowerField, containsMethod, termConst);
             }
         }
     }
