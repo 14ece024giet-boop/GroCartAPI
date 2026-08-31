@@ -76,15 +76,36 @@ async Task SeedRolesAsync(IServiceProvider services)
     }
 }
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"), sqlOptions =>
-    {
-        sqlOptions.EnableRetryOnFailure(
-            maxRetryCount: 5,
-            maxRetryDelay: TimeSpan.FromSeconds(10),
-            errorNumbersToAdd: null);
-        sqlOptions.CommandTimeout(60);
-    }));
+var rawConn = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? Environment.GetEnvironmentVariable("DATABASE_URL")
+    ?? builder.Configuration["DATABASE_URL"];
+
+var connectionString = ParseConnectionString(rawConn);
+bool isPostgres = !string.IsNullOrEmpty(connectionString) &&
+    (connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase) ||
+     connectionString.Contains("Port=5432", StringComparison.OrdinalIgnoreCase) ||
+     connectionString.Contains("supabase.co", StringComparison.OrdinalIgnoreCase));
+
+if (isPostgres)
+{
+    Console.WriteLine("[Database] Initializing PostgreSQL provider (Supabase/Cloud)...");
+    builder.Services.AddDbContext<ApplicationDbContext>(options =>
+        options.UseNpgsql(connectionString, npgsqlOptions =>
+        {
+            npgsqlOptions.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorCodesToAdd: null);
+            npgsqlOptions.CommandTimeout(60);
+        }));
+}
+else
+{
+    Console.WriteLine("[Database] Initializing SQL Server provider (Local/Azure)...");
+    builder.Services.AddDbContext<ApplicationDbContext>(options =>
+        options.UseSqlServer(connectionString, sqlOptions =>
+        {
+            sqlOptions.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorNumbersToAdd: null);
+            sqlOptions.CommandTimeout(60);
+        }));
+}
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
@@ -236,8 +257,17 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var dbContext = services.GetRequiredService<ApplicationDbContext>();
-        await dbContext.Database.MigrateAsync();
+        if (isPostgres)
+        {
+            Console.WriteLine("[Database] Ensuring PostgreSQL schema exists in Supabase/Cloud...");
+            await dbContext.Database.EnsureCreatedAsync();
+        }
+        else
+        {
+            await dbContext.Database.MigrateAsync();
+        }
         await SeedRolesAsync(services);
+        Console.WriteLine("[Database] Schema ready and roles seeded successfully!");
     }
     catch (Exception ex)
     {
@@ -254,4 +284,33 @@ if (!string.IsNullOrEmpty(port))
 else
 {
     app.Run(); // Respects launchSettings.json (http://0.0.0.0:5000 / https://0.0.0.0:7287)
+}
+
+static string? ParseConnectionString(string? rawConn)
+{
+    if (string.IsNullOrWhiteSpace(rawConn)) return rawConn;
+
+    if (rawConn.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
+        rawConn.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+    {
+        try
+        {
+            var cleanUriStr = rawConn.Replace("[", "").Replace("]", "");
+            var uri = new Uri(cleanUriStr);
+            var userInfo = uri.UserInfo.Split(':');
+            var username = userInfo[0];
+            var password = userInfo.Length > 1 ? userInfo[1] : "";
+            var p = uri.Port > 0 ? uri.Port : 5432;
+            var database = uri.AbsolutePath.TrimStart('/');
+            if (string.IsNullOrEmpty(database)) database = "postgres";
+
+            return $"Host={uri.Host};Port={p};Database={database};Username={username};Password={password};SSL Mode=Require;Trust Server Certificate=true;";
+        }
+        catch
+        {
+            return rawConn;
+        }
+    }
+
+    return rawConn;
 }
