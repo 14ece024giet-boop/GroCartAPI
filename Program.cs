@@ -260,7 +260,16 @@ using (var scope = app.Services.CreateScope())
         if (isPostgres)
         {
             Console.WriteLine("[Database] Ensuring PostgreSQL schema exists in Supabase/Cloud...");
-            await dbContext.Database.EnsureCreatedAsync();
+            try
+            {
+                var creator = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Storage.IRelationalDatabaseCreator>(dbContext.Database);
+                await creator.CreateTablesAsync();
+                Console.WriteLine("[Database] All PostgreSQL tables created successfully!");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Database] Tables already exist or info: {ex.Message}");
+            }
         }
         else
         {
