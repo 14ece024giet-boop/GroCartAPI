@@ -10,5 +10,11 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product
         public string? BrandName { get; set; }
         public string? UnitSize { get; set; }
         public string? CategoryName { get; set; }
+        public int? SectionId { get; set; }
+        public string? SectionName { get; set; }
+        public decimal? CommissionPercent { get; set; }
+        public decimal? MasterProductCommissionPercent { get; set; }
+        public string? SellerName { get; set; }
+        public int StockQuantity { get; set; }
     }
 }

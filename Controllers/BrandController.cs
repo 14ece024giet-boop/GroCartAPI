@@ -1,6 +1,7 @@
-﻿using GroCartAPI.IService;
+using GroCartAPI.IService;
 using GroCartAPI.Models;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -51,6 +52,7 @@ namespace GroCartAPI.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateBrand([FromBody] BrandCreateDto brand)
         {
             try
@@ -66,6 +68,7 @@ namespace GroCartAPI.Controllers
         }
 
         [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> UpdateBrand(int id, [FromBody] Brand brand)
         {
             if (id != brand.Id)
@@ -87,6 +90,7 @@ namespace GroCartAPI.Controllers
         }
 
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteBrand(int id)
         {
             try

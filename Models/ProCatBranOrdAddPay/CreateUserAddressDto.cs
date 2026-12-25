@@ -7,5 +7,8 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
         public string? PhoneNumber { get; set; }
         public string? RoomNumber { get; set; }
         public string? AdditionalInfo { get; set; }
+        public string? PinCode { get; set; }
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
     }
 }

@@ -30,7 +30,10 @@ namespace GroCartAPI.Service
             {
                 UserId = userId,
                 DeliveryPointId = dto.DeliveryPointId,
-                RoomNumber = dto.RoomNumber,
+                RoomNumber = dto.RoomNumber ?? "",
+                PinCode = !string.IsNullOrWhiteSpace(dto.PinCode) ? dto.PinCode.Trim() : dp.PinCode,
+                Latitude = dto.Latitude ?? dp.Latitude,
+                Longitude = dto.Longitude ?? dp.Longitude,
             };
 
             await _userAddressService.AddAsync(address);
@@ -51,7 +54,11 @@ namespace GroCartAPI.Service
                 DeliveryPointId = addr.DeliveryPointId,
                 PhoneNumber = addr.User?.PhoneNumber ?? "",
                 RoomNumber = addr.RoomNumber,
-                DeliveryPointAddress = addr.DeliveryPointAddress?.Name ?? ""
+                DeliveryPointAddress = addr.DeliveryPointAddress?.Name ?? "",
+                PinCode = !string.IsNullOrWhiteSpace(addr.PinCode) ? addr.PinCode : addr.DeliveryPointAddress?.PinCode,
+                City = addr.DeliveryPointAddress?.City,
+                Latitude = addr.Latitude ?? addr.DeliveryPointAddress?.Latitude,
+                Longitude = addr.Longitude ?? addr.DeliveryPointAddress?.Longitude,
             };
         }
 
@@ -72,7 +79,10 @@ namespace GroCartAPI.Service
             }
 
             addr.DeliveryPointId = dto.DeliveryPointId;
-            addr.RoomNumber = dto.RoomNumber;
+            addr.RoomNumber = dto.RoomNumber ?? addr.RoomNumber;
+            addr.PinCode = !string.IsNullOrWhiteSpace(dto.PinCode) ? dto.PinCode.Trim() : dp.PinCode;
+            addr.Latitude = dto.Latitude ?? dp.Latitude;
+            addr.Longitude = dto.Longitude ?? dp.Longitude;
 
             await _userAddressService.UpdateAsync(addr);
         }

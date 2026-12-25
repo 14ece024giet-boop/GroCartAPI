@@ -1,4 +1,5 @@
 using GroCartAPI.IService;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GroCartAPI.Controllers
@@ -29,6 +30,7 @@ namespace GroCartAPI.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Create([FromBody] CreateSynonymRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Keyword) || string.IsNullOrWhiteSpace(request.Synonyms))
@@ -41,6 +43,7 @@ namespace GroCartAPI.Controllers
         }
 
         [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Update(int id, [FromBody] UpdateSynonymRequest request)
         {
             var updated = await _synonymService.UpdateSynonymAsync(id, request.Keyword, request.Synonyms, request.IsActive);
@@ -53,6 +56,7 @@ namespace GroCartAPI.Controllers
         }
 
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Delete(int id)
         {
             var success = await _synonymService.DeleteSynonymAsync(id);

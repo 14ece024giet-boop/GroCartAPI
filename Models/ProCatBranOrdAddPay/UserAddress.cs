@@ -1,4 +1,4 @@
-﻿using GroCartAPI.Database;
+using GroCartAPI.Database;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -21,6 +21,13 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
         [Required]
         [MaxLength(50)]
         public string RoomNumber { get; set; }
+
+        [MaxLength(12)]
+        public string? PinCode { get; set; }
+
+        public double? Latitude { get; set; }
+
+        public double? Longitude { get; set; }
 
         // Link to DeliveryPointAddress
         [Required]

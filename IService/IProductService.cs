@@ -8,7 +8,7 @@ namespace GroCartAPI.IService
 
         Task<ProductDetailsDto?> GetProductByIdAsync(int id);
 
-        Task<ProductCreateDto> CreateProductAsync(ProductCreateDto dto, string userId);
+        Task<ProductCreateResultDto> CreateProductAsync(ProductCreateDto dto, string userId);
 
         Task<bool> DeleteProductAsync(int id);
 

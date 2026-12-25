@@ -10,6 +10,7 @@ namespace GroCartAPI.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
     public class BasketController : ControllerBase
     {
         private readonly IBasketService _basketService;
@@ -94,6 +95,10 @@ namespace GroCartAPI.Controllers
         [HttpGet("{userId}")]
         public async Task<IActionResult> GetBasket(string userId)
         {
+            string? currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId != currentUserId && !User.IsInRole("Admin"))
+                return Forbid();
+
             try
             {
                 var basket = await _basketService.GetBasketAsync(userId);
@@ -112,6 +117,10 @@ namespace GroCartAPI.Controllers
         [HttpPost("{userId}/items")]
         public async Task<IActionResult> AddOrUpdateItem(string userId, [FromBody] BasketItemRequest request)
         {
+            string? currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId != currentUserId && !User.IsInRole("Admin"))
+                return Forbid();
+
             try
             {
                 await _basketService.AddOrUpdateItemAsync(userId, request.ProductId, request.Quantity);
@@ -127,6 +136,10 @@ namespace GroCartAPI.Controllers
         [HttpDelete("{userId}/items/{productId}")]
         public async Task<IActionResult> RemoveItem(string userId, int productId)
         {
+            string? currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId != currentUserId && !User.IsInRole("Admin"))
+                return Forbid();
+
             try
             {
                 await _basketService.RemoveItemAsync(userId, productId);
@@ -142,6 +155,10 @@ namespace GroCartAPI.Controllers
         [HttpDelete("{userId}")]
         public async Task<IActionResult> ClearBasket(string userId)
         {
+            string? currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId != currentUserId && !User.IsInRole("Admin"))
+                return Forbid();
+
             try
             {
                 await _basketService.ClearBasketAsync(userId);

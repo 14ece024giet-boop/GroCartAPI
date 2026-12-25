@@ -1,5 +1,6 @@
 using GroCartAPI.Database;
 using GroCartAPI.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,6 +31,7 @@ namespace GroCartAPI.Controllers
 
         // POST: api/banner (Admin create)
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateBanner([FromBody] Banner banner)
         {
             banner.CreatedAt = DateTime.UtcNow;
@@ -41,6 +43,7 @@ namespace GroCartAPI.Controllers
 
         // DELETE: api/banner/{id} (Admin delete)
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteBanner(int id)
         {
             var banner = await _context.Banners.FindAsync(id);

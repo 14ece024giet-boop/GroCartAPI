@@ -1,4 +1,4 @@
-﻿namespace GroCartAPI.Models.ProCatBranOrdAddPay
+namespace GroCartAPI.Models.ProCatBranOrdAddPay
 {
     public class DeliveryOrderDetailsDto
     {
@@ -12,6 +12,13 @@
         public PaymentDto Payment { get; set; }
 
         // This could be the URL or raw data used to generate QR code
-        public string QrCodeData { get; set; }
+        public string QrCodeData { get; set; } = string.Empty;
+        public string? StoreName { get; set; }
+        public string? StoreAddress { get; set; }
+        public string? SectionName { get; set; }
+        public string? RiderId { get; set; }
+        public string? RiderName { get; set; }
+        public decimal RiderPayout { get; set; }
+        public bool OtpVerified { get; set; }
     }
 }

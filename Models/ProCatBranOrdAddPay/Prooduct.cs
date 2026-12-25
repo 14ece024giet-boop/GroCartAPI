@@ -47,11 +47,20 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
         [Column(TypeName = "decimal(5,2)")]
         public decimal? MinMarginPercent { get; set; }
 
+        [Column(TypeName = "decimal(5,2)")]
+        public decimal? CommissionPercent { get; set; }
+
         // -------- Inventory --------
         public int StockQuantity { get; set; } = 100;
         public int ReorderThreshold { get; set; } = 5;
 
         // -------- Additional Details --------
+        [MaxLength(50)]
+        public string? Barcode { get; set; }
+
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal? SuggestedMrp { get; set; }
+
         [MaxLength(50)]
         public string? UnitSize { get; set; }
 
@@ -60,7 +69,22 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-        // -------- Section Flags --------
+        // -------- Master Product Relationship (Option A) --------
+        [ForeignKey(nameof(MasterProduct))]
+        public int? MasterProductId { get; set; }
+        public MasterProduct? MasterProduct { get; set; }
+
+        // -------- Grocery Shelf-Life & Batch Tracking --------
+        [MaxLength(50)]
+        public string? BatchNumber { get; set; }
+
+        public DateTime? MfgDate { get; set; }
+
+        public DateTime? ExpiryDate { get; set; }
+
+        // -------- Master Catalog & Section Flags --------
+        public bool IsMasterProduct { get; set; } = false;
+        public bool IsApprovedByAdmin { get; set; } = true;
         public bool IsBestSelling { get; set; } = false;
         public bool IsExclusive { get; set; } = false;
 

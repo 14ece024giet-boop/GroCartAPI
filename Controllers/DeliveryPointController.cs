@@ -1,6 +1,5 @@
 using GroCartAPI.IService;
 using GroCartAPI.Models;
-using GroCartAPI.Models.ProCatBranOrdAddPay;
 using GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Delivery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,10 +21,19 @@ namespace GroCartAPI.Controllers
         [HttpGet]
         [HttpPost("get-all")]
         [AllowAnonymous]
-        public async Task<IActionResult> GetAllDeliveryPoints()
+        public async Task<IActionResult> GetAllDeliveryPoints([FromQuery] string? pinCode = null, [FromQuery] bool includeInactive = false)
         {
             var deliveryPoints = await _deliveryPointAddressService.GetAllAsync();
-            return Ok(new ApiResponse<IEnumerable<DeliveryPointDto>>(true, "Delivery points retrieved successfully", deliveryPoints));
+            if (!includeInactive)
+            {
+                deliveryPoints = deliveryPoints.Where(p => p.IsActive);
+            }
+            if (!string.IsNullOrWhiteSpace(pinCode))
+            {
+                string pin = pinCode.Trim();
+                deliveryPoints = deliveryPoints.Where(p => string.Equals(p.PinCode, pin, StringComparison.OrdinalIgnoreCase));
+            }
+            return Ok(new ApiResponse<IEnumerable<DeliveryPointDto>>(true, "Delivery points retrieved successfully", deliveryPoints.ToList()));
         }
 
         [HttpPost("get-by-id/{id}")]
@@ -48,6 +56,31 @@ namespace GroCartAPI.Controllers
 
             await _deliveryPointAddressService.AddAsync(address);
             return Ok(new ApiResponse<string>(true, "Delivery point added successfully"));
+        }
+
+        [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> UpdateDeliveryPoint(int id, [FromBody] UpdateDeliveryPointDto dto)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(new ApiResponse<string>(false, "Invalid input data"));
+
+            bool ok = await _deliveryPointAddressService.UpdateAsync(id, dto);
+            if (!ok)
+                return NotFound(new ApiResponse<string>(false, "Delivery point not found"));
+
+            return Ok(new ApiResponse<string>(true, "Delivery point updated successfully"));
+        }
+
+        [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DeleteDeliveryPoint(int id)
+        {
+            bool ok = await _deliveryPointAddressService.DeleteAsync(id);
+            if (!ok)
+                return NotFound(new ApiResponse<string>(false, "Delivery point not found"));
+
+            return Ok(new ApiResponse<string>(true, "Delivery point deleted successfully"));
         }
     }
 }

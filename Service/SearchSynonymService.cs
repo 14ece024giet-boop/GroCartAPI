@@ -45,6 +45,7 @@ namespace GroCartAPI.Service
 
         private async Task EnsureTableExistsAsync()
         {
+            if (_dbContext.Database.IsNpgsql()) return;
             try
             {
                 var sql = @"

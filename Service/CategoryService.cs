@@ -1,4 +1,4 @@
-﻿using GroCartAPI.IRepository;
+using GroCartAPI.IRepository;
 using GroCartAPI.IService;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
 
@@ -28,6 +28,7 @@ namespace GroCartAPI.Service
             var newCategory = new Category()
             {
                 Name = category.Name,
+                SectionId = category.SectionId
             };
             await _categoryRepository.AddCategoryAsync(newCategory);
             await _categoryRepository.SaveChangesAsync();

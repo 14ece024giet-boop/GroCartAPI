@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using GroCartAPI.Database;
 using GroCartAPI.Models;
 using GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ProductListItemDto = GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product.ProductListItemDto;
@@ -31,43 +32,45 @@ namespace GroCartAPI.Controllers
         {
             var now = DateTime.UtcNow;
 
-            // Fetch the currently active flash sale where current time is before EndTime
+            // Fetch the currently live flash sale (within StartTime..EndTime and IsActive)
             var flashSale = await _context.FlashSales
-                .Where(f => f.IsActive && f.EndTime > now)
+                .Where(f => f.IsActive && f.StartTime <= now && f.EndTime > now)
                 .OrderByDescending(f => f.CreatedAt)
                 .FirstOrDefaultAsync();
 
-            // If no active future campaign, fallback to latest active campaign
             if (flashSale == null)
             {
-                flashSale = await _context.FlashSales
-                    .Where(f => f.IsActive)
-                    .OrderByDescending(f => f.CreatedAt)
-                    .FirstOrDefaultAsync();
-            }
-
-            if (flashSale == null)
-            {
-                return Ok(new ApiResponse<object>(true, "No active flash sale found", new
+                bool hasAnyConfigured = await _context.FlashSales.AnyAsync();
+                if (hasAnyConfigured)
                 {
-                    flashSale = new FlashSale
+                    // Admin explicitly paused/ended all campaigns -> hide Flash Sale card
+                    return Ok(new ApiResponse<object>(true, "No active flash sale", new
                     {
-                        Title = "Super Saver Deals",
-                        BadgeText = "⚡ FLASH SALE",
-                        EndTime = now.AddHours(4),
-                        ClaimedPercentage = 85,
-                        IsActive = true
-                    },
-                    items = new List<ProductListItemDto>()
-                }));
+                        flashSale = (object?)null,
+                        items = new List<ProductListItemDto>()
+                    }));
+                }
+
+                // Fresh install fallback before Admin creates their first campaign
+                flashSale = new FlashSale
+                {
+                    Title = "Super Saver Deals",
+                    BadgeText = "⚡ FLASH SALE",
+                    StartTime = now,
+                    EndTime = now.AddHours(4),
+                    ClaimedPercentage = 85,
+                    MinDiscountPercent = 15.00m,
+                    MaxItems = 10,
+                    IsActive = true
+                };
             }
 
             var resultItems = new List<ProductListItemDto>();
             var includedProductIds = new HashSet<int>();
 
-            // A. Fetch Explicitly Assigned Flash Sale Products
+            // A. Fetch Explicitly Assigned Flash Sale Products (exclude exhausted allocations)
             var explicitItems = await _context.FlashSaleProducts
-                .Where(fsp => fsp.FlashSaleId == flashSale.Id)
+                .Where(fsp => fsp.FlashSaleId == flashSale.Id && (fsp.AllocatedQuantity <= 0 || fsp.SoldQuantity < fsp.AllocatedQuantity))
                 .Include(fsp => fsp.Product)
                     .ThenInclude(p => p!.Brand)
                 .Include(fsp => fsp.Product)
@@ -89,7 +92,8 @@ namespace GroCartAPI.Controllers
                         DiscountPrice = finalDiscountPrice,
                         BrandName = fsp.Product.Brand?.Name ?? "",
                         UnitSize = fsp.Product.UnitSize ?? "",
-                        CategoryName = fsp.Product.Category?.Name ?? ""
+                        CategoryName = fsp.Product.Category?.Name ?? "",
+                        StockQuantity = fsp.Product.StockQuantity
                     });
 
                     includedProductIds.Add(fsp.ProductId);
@@ -129,7 +133,8 @@ namespace GroCartAPI.Controllers
                         DiscountPrice = p.DiscountPrice,
                         BrandName = p.Brand != null ? p.Brand.Name : "",
                         UnitSize = p.UnitSize ?? "",
-                        CategoryName = p.Category != null ? p.Category.Name : ""
+                        CategoryName = p.Category != null ? p.Category.Name : "",
+                        StockQuantity = p.StockQuantity
                     })
                     .ToListAsync();
 
@@ -156,7 +161,8 @@ namespace GroCartAPI.Controllers
                         DiscountPrice = p.DiscountPrice > 0 ? p.DiscountPrice : p.Price * 0.85m,
                         BrandName = p.Brand != null ? p.Brand.Name : "",
                         UnitSize = p.UnitSize ?? "",
-                        CategoryName = p.Category != null ? p.Category.Name : ""
+                        CategoryName = p.Category != null ? p.Category.Name : "",
+                        StockQuantity = p.StockQuantity
                     })
                     .ToListAsync();
 
@@ -186,10 +192,12 @@ namespace GroCartAPI.Controllers
         // ==========================================
         // GET: api/FlashSale/all
         [HttpGet("all")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetAllFlashSales()
         {
             var campaigns = await _context.FlashSales
                 .Include(f => f.FlashSaleProducts)
+                    .ThenInclude(fp => fp.Product)
                 .OrderByDescending(f => f.CreatedAt)
                 .Select(f => new
                 {
@@ -203,7 +211,18 @@ namespace GroCartAPI.Controllers
                     f.MaxItems,
                     f.IsActive,
                     ProductCount = f.FlashSaleProducts.Count,
-                    f.CreatedAt
+                    f.CreatedAt,
+                    Products = f.FlashSaleProducts.Select(fp => new
+                    {
+                        fp.Id,
+                        fp.ProductId,
+                        ProductName = fp.Product != null ? fp.Product.Name : "Product",
+                        NormalPrice = fp.Product != null ? (fp.Product.DiscountPrice > 0 ? fp.Product.DiscountPrice : fp.Product.Price) : 0m,
+                        fp.DealPrice,
+                        fp.AllocatedQuantity,
+                        fp.SoldQuantity,
+                        fp.MaxPerUser
+                    }).ToList()
                 })
                 .ToListAsync();
 
@@ -215,6 +234,7 @@ namespace GroCartAPI.Controllers
         // ==========================================
         // POST: api/FlashSale
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateFlashSale([FromBody] FlashSale flashSale)
         {
             if (flashSale == null) return BadRequest("Invalid flash sale data");
@@ -234,6 +254,7 @@ namespace GroCartAPI.Controllers
         // ==========================================
         // PUT: api/FlashSale/{id}
         [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> UpdateFlashSale(int id, [FromBody] FlashSale updated)
         {
             var existing = await _context.FlashSales.FindAsync(id);
@@ -257,6 +278,7 @@ namespace GroCartAPI.Controllers
         // ==========================================
         // POST: api/FlashSale/{id}/toggle
         [HttpPost("{id}/toggle")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> ToggleFlashSale(int id)
         {
             var existing = await _context.FlashSales.FindAsync(id);
@@ -278,6 +300,7 @@ namespace GroCartAPI.Controllers
         // ==========================================
         // POST: api/FlashSale/{id}/products
         [HttpPost("{id}/products")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> AddProductToFlashSale(int id, [FromBody] AddFlashSaleProductDto request)
         {
             var flashSale = await _context.FlashSales.FindAsync(id);
@@ -318,6 +341,7 @@ namespace GroCartAPI.Controllers
         // ==========================================
         // DELETE: api/FlashSale/{id}/products/{productId}
         [HttpDelete("{id}/products/{productId}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> RemoveProductFromFlashSale(int id, int productId)
         {
             var mapping = await _context.FlashSaleProducts
@@ -336,6 +360,7 @@ namespace GroCartAPI.Controllers
         // ==========================================
         // DELETE: api/FlashSale/{id}
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteFlashSale(int id)
         {
             var flashSale = await _context.FlashSales.FindAsync(id);

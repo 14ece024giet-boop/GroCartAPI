@@ -13,6 +13,7 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product
         public string CategoryName { get; set; } = string.Empty;
         public bool IsBestSelling { get; set; }
         public bool IsExclusive { get; set; }
+        public int StockQuantity { get; set; }
 
         public List<ProductVariantDto> Variants { get; set; } = new();
     }

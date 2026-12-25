@@ -1,4 +1,4 @@
-﻿using GroCartAPI.Database;
+using GroCartAPI.Database;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -45,7 +45,7 @@ namespace GroCartAPI.Helper
                 issuer: _config["JwtSettings:Issuer"],
                 audience: _config["JwtSettings:Audience"],
                 claims: claims,
-                expires: DateTime.UtcNow.AddHours(2),
+                expires: DateTime.UtcNow.AddDays(30),
                 signingCredentials: creds
             );
 

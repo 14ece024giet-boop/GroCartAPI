@@ -1,4 +1,4 @@
-﻿using GroCartAPI.Models.Constants;
+using GroCartAPI.Models.Constants;
 
 namespace GroCartAPI.Models.ProCatBranOrdAddPay
 {
@@ -31,6 +31,12 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
         public string ItemsSummary { get; set; } = string.Empty;
         public string? DeliveryAddress { get; set; }
         public string? OrderQRCode { get; set; }
+        public string? CheckoutBatchId { get; set; }
+        public string? StoreName { get; set; }
+        public string? SectionName { get; set; }
+        public string? RiderName { get; set; }
+        public string? RiderPhone { get; set; }
+        public string? DeliveryPin { get; set; }
         public List<MyOrderItemDto> Items { get; set; } = new();
     }
 

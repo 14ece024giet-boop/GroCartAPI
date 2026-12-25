@@ -34,14 +34,10 @@ namespace GroCartAPI.Extensions
             {
                 await _next(context);
 
-                // Handle 400/404/401/403/500 if generated directly by endpoint without unhandled exception
-                if (context.Response.StatusCode >= 400 && !context.Response.HasStarted)
+                // Capture any error status code (400, 401, 403, 404, 429, 500, etc.)
+                if (context.Response.StatusCode >= 400)
                 {
-                    // Only log 5xx or unhandled status codes to DB to prevent table bloat
-                    if (context.Response.StatusCode >= 500)
-                    {
-                        await LogErrorToDbAsync(context, errorLogService, null);
-                    }
+                    await LogErrorToDbAsync(context, errorLogService, null, context.Response.StatusCode);
                 }
             }
             catch (Exception ex)

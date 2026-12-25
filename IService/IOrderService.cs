@@ -20,6 +20,7 @@ namespace GroCartAPI.IService
         Task<string> UploadImageAsync(IFormFile file, string fileName );
         Task<Order> UpdateOrderAsync(Order order);
         Task<PaginatedOrdersDto> GetMyOrdersAsync(string userId, string? status, int page, int pageSize);
+        Task RestoreStockForOrderAsync(Order order, CancellationToken ct = default);
 
     }
 }

@@ -6,21 +6,28 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace GroCartAPI.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
     public class UserController : ControllerBase
     {
         private readonly IUserAddressService _userAddressService;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly ApplicationDbContext _db;
 
-        public UserController(IUserAddressService userAddressService, UserManager<ApplicationUser> userManager)
+        public UserController(
+            IUserAddressService userAddressService,
+            UserManager<ApplicationUser> userManager,
+            ApplicationDbContext db)
         {
             _userAddressService = userAddressService;
             _userManager = userManager;
+            _db = db;
         }
 
         // GET: api/user/profile
@@ -35,11 +42,38 @@ namespace GroCartAPI.Controllers
             if (user == null)
                 return NotFound(new ApiResponse<string>(false, "User not found"));
 
+            var roles = await _userManager.GetRolesAsync(user);
+            var seller = await _db.Sellers
+                .AsNoTracking()
+                .Include(s => s.AllowedSections)
+                    .ThenInclude(ss => ss.Section)
+                .FirstOrDefaultAsync(s => s.UserId == user.Id);
+
+            bool isAdmin = roles.Any(r => r.Equals("Admin", StringComparison.OrdinalIgnoreCase));
+            bool isSeller = roles.Any(r => r.Equals("Seller", StringComparison.OrdinalIgnoreCase)) || (seller != null && seller.IsApproved);
+            bool isRider = roles.Any(r => r.Equals("Rider", StringComparison.OrdinalIgnoreCase));
+            string primaryRole = isAdmin ? "Admin" : isSeller ? "Seller" : isRider ? "Rider" : "Customer";
+
+            var allowedSections = seller?.AllowedSections
+                .Where(ss => ss.Section != null && ss.Section.IsActive)
+                .Select(ss => new { ss.Section!.Id, ss.Section.Name, ss.Section.Slug })
+                .ToList();
+
             var profile = new
             {
+                id = user.Id,
                 name = user.Name ?? user.UserName,
                 email = user.Email,
-                phoneNumber = user.PhoneNumber
+                phoneNumber = user.PhoneNumber,
+                roles,
+                primaryRole,
+                isAdmin,
+                isSeller,
+                isRider,
+                hasSellerProfile = seller != null,
+                isSellerApproved = seller?.IsApproved ?? false,
+                storeName = seller?.StoreName,
+                allowedSections
             };
 
             return Ok(new ApiResponse<object>(true, "Profile retrieved successfully", profile));
@@ -72,6 +106,10 @@ namespace GroCartAPI.Controllers
         [HttpPost("{userId}/addresses")]
         public async Task<IActionResult> CreateAddress(string userId, [FromBody] CreateUserAddressDto dto)
         {
+            string? currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId != currentUserId && !User.IsInRole("Admin"))
+                return Forbid();
+
             if (!ModelState.IsValid)
                 return BadRequest(new ApiResponse<string>(false, "Invalid input data"));
 
@@ -85,6 +123,10 @@ namespace GroCartAPI.Controllers
         [ActionName("GetUserAddress-ById")]
         public async Task<IActionResult> GetAddressById(string userId)
         {
+            string? currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId != currentUserId && !User.IsInRole("Admin"))
+                return Forbid();
+
             var address = await _userAddressService.GetAddressByIdAsync(userId);
             if (address == null)
                 return NotFound(new ApiResponse<string>(false, "Address not found"));
@@ -92,13 +134,14 @@ namespace GroCartAPI.Controllers
             return Ok(new ApiResponse<UserAddressDto>(true, "Address retrieved successfully", address));
         }
 
+        [AllowAnonymous]
         [HttpPost("GetUserAddress", Name = "GetUserAddress")]
         public async Task<IActionResult> GetAddressById()
         {
-            string userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
             if (string.IsNullOrEmpty(userId))
-                return Unauthorized(new ApiResponse<string>(false, "User is not authenticated"));
+                return Ok(new ApiResponse<UserAddressDto?>(true, "No address configured yet (Guest)", null));
 
             var address = await _userAddressService.GetAddressByIdAsync(userId);
             if (address == null)
@@ -135,6 +178,10 @@ namespace GroCartAPI.Controllers
         [HttpPut("{userId}/addresses")]
         public async Task<IActionResult> UpdateAddress(string userId, [FromBody] CreateUserAddressDto dto)
         {
+            string? currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId != currentUserId && !User.IsInRole("Admin"))
+                return Forbid();
+
             if (!ModelState.IsValid)
                 return BadRequest(new ApiResponse<string>(false, "Invalid input data"));
 
@@ -146,6 +193,10 @@ namespace GroCartAPI.Controllers
         [HttpDelete("{userId}/addresses/{id}")]
         public async Task<IActionResult> DeleteAddress(string userId, int id)
         {
+            string? currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId != currentUserId && !User.IsInRole("Admin"))
+                return Forbid();
+
             await _userAddressService.DeleteAddressAsync(id, userId);
             return Ok(new ApiResponse<string>(true, "Address deleted successfully"));
         }

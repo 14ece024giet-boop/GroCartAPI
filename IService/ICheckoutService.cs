@@ -1,9 +1,9 @@
-﻿using GroCartAPI.Models.ProCatBranOrdAddPay;
+using GroCartAPI.Models.ProCatBranOrdAddPay;
 
 namespace GroCartAPI.IService
 {
     public interface ICheckoutService
     {
-        Task<CheckoutSummaryDto> CalculateSummaryAsync(CheckoutSummaryRequestDto request);
+        Task<CheckoutSummaryDto> CalculateSummaryAsync(CheckoutSummaryRequestDto request, string? userId = null);
     }
 }

@@ -1,4 +1,5 @@
-﻿using GroCartAPI.IService;
+using System.Security.Claims;
+using GroCartAPI.IService;
 using GroCartAPI.Models;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
 using Microsoft.AspNetCore.Http;
@@ -13,7 +14,7 @@ namespace GroCartAPI.Controllers
         private readonly ICheckoutService _checkoutService;
         public CheckoutController(ICheckoutService checkoutService)
         {
-            _checkoutService = checkoutService; 
+            _checkoutService = checkoutService;
         }
         [HttpPost("summary")]
         public async Task<IActionResult> GetCheckoutSummary([FromBody] CheckoutSummaryRequestDto request)
@@ -23,10 +24,9 @@ namespace GroCartAPI.Controllers
                 return BadRequest(new ApiResponse<CheckoutSummaryDto>(false, "Cart items are required", null));
             }
 
-            var summary = await _checkoutService.CalculateSummaryAsync(request);
+            string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var summary = await _checkoutService.CalculateSummaryAsync(request, userId);
             return Ok(new ApiResponse<CheckoutSummaryDto>(true, "Summary calculated", summary));
         }
-
-
     }
 }

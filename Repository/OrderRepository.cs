@@ -47,7 +47,7 @@ namespace GroCartAPI.Repository
             catch (Exception ex)
             {
                 Console.WriteLine($"Error saving order: {ex.Message}");
-                // Consider throwing or logging properly
+                throw;
             }
         }
 
@@ -63,24 +63,25 @@ namespace GroCartAPI.Repository
         public async Task<Order> GetOrderDetailsWithDeliveryAsync(int orderId)
         {
             var order = await _context.Orders
-        .Include(o => o.UserAddress)
-            .ThenInclude(ua => ua.User)
-        .Include(o => o.UserAddress)
-            .ThenInclude(ua => ua.DeliveryPointAddress)
-        .Include(o => o.OrderItems)
-            .ThenInclude(oi => oi.Product)
-        .FirstOrDefaultAsync(o => o.Id == orderId);
+                .Include(o => o.Seller)
+                .Include(o => o.UserAddress)
+                    .ThenInclude(ua => ua.User)
+                .Include(o => o.UserAddress)
+                    .ThenInclude(ua => ua.DeliveryPointAddress)
+                .Include(o => o.OrderItems)
+                    .ThenInclude(oi => oi.Product)
+                        .ThenInclude(p => p.Category)
+                            .ThenInclude(c => c!.Section)
+                .FirstOrDefaultAsync(o => o.Id == orderId);
 
-            if (order == null)
-                return null;
             return order;
-
         }
 
         public async Task<IEnumerable<Order>> GetOrdersByUserIdAsync(string userId)
         {
             return await _context.Orders
                 .Where(o => o.UserId == userId)
+                .Include(o => o.Seller)
                 .Include(o => o.OrderItems)
                 .ThenInclude(i => i.Product)
                 .OrderByDescending(o => o.OrderDate)
@@ -91,10 +92,13 @@ namespace GroCartAPI.Repository
         {
             var query = _context.Orders
                 .Where(o => o.UserId == userId)
+                .Include(o => o.Seller)
                 .Include(o => o.UserAddress)
                     .ThenInclude(ua => ua.DeliveryPointAddress)
                 .Include(o => o.OrderItems)
                     .ThenInclude(i => i.Product)
+                        .ThenInclude(p => p.Category)
+                            .ThenInclude(c => c!.Section)
                 .AsQueryable();
 
             if (!string.IsNullOrEmpty(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))

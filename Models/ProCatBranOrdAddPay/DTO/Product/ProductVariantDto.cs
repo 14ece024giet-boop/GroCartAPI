@@ -8,6 +8,7 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product
         public decimal DiscountPrice { get; set; }
         public string SavingsBadge { get; set; } = string.Empty;
         public bool IsDefault { get; set; }
+        public int StockQuantity { get; set; }
     }
 }
 

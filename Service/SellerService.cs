@@ -1,10 +1,11 @@
-﻿using GroCartAPI.Database;
+using GroCartAPI.Database;
 using GroCartAPI.IRepository;
 using GroCartAPI.IService;
 using GroCartAPI.Models;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
 using GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Selller;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace GroCartAPI.Service
 {
@@ -13,15 +14,18 @@ namespace GroCartAPI.Service
         private readonly IOtpService _otpService;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IGenericRepository<Seller> _sellerRepository;
+        private readonly ApplicationDbContext _dbContext;
 
         public SellerService(
             IOtpService otpService,
             UserManager<ApplicationUser> userManager,
-            IGenericRepository<Seller> sellerRepository)
+            IGenericRepository<Seller> sellerRepository,
+            ApplicationDbContext dbContext)
         {
             _otpService = otpService;
             _userManager = userManager;
             _sellerRepository = sellerRepository;
+            _dbContext = dbContext;
         }
 
         // Step 1: Send OTP
@@ -88,29 +92,95 @@ namespace GroCartAPI.Service
 
         public async Task<IEnumerable<SellerResponseDto>> GetPendingSellersAsync()
         {
-            return await _sellerRepository.GetAsync(
-                s => !s.IsApproved,
-                s => new SellerResponseDto
+            return await _dbContext.Sellers
+                .AsNoTracking()
+                .Include(s => s.AllowedSections)
+                .ThenInclude(ss => ss.Section)
+                .Where(s => !s.IsApproved)
+                .Select(s => new SellerResponseDto
                 {
                     Id = s.Id,
                     StoreName = s.StoreName,
                     PhoneNumber = s.PhoneNumber,
-                    IsApproved = s.IsApproved
-                });
+                    UserId = s.UserId,
+                    IsApproved = s.IsApproved,
+                    AllowedSections = s.AllowedSections
+                        .Where(ss => ss.Section != null)
+                        .Select(ss => new SellerSectionSummaryDto
+                        {
+                            Id = ss.Section!.Id,
+                            Name = ss.Section.Name,
+                            Slug = ss.Section.Slug
+                        }).ToList()
+                })
+                .ToListAsync();
         }
-        public async Task<bool> ApproveSellerAsync(Guid sellerId, string adminId)
+
+        public async Task<bool> ApproveSellerAsync(Guid sellerId, string adminId, List<int>? allowedSectionIds = null)
         {
-            var seller = await _sellerRepository.GetByIdAsync(sellerId);
-            if (seller == null || seller.IsApproved)
+            var seller = await _dbContext.Sellers
+                .Include(s => s.AllowedSections)
+                .FirstOrDefaultAsync(s => s.Id == sellerId);
+            if (seller == null)
                 return false;
 
-            seller.IsApproved = true;
-            seller.ApprovedAt = DateTime.UtcNow;
-            seller.ApprovedBy = adminId;
+            if (!seller.IsApproved)
+            {
+                seller.IsApproved = true;
+                seller.ApprovedAt = DateTime.UtcNow;
+                seller.ApprovedBy = adminId;
+                await _dbContext.SaveChangesAsync();
+            }
 
-            _sellerRepository.Update(seller);
+            if (allowedSectionIds != null && allowedSectionIds.Count > 0)
+            {
+                await SetSellerAllowedSectionsAsync(sellerId, allowedSectionIds, adminId);
+            }
+            else if (seller.AllowedSections.Count == 0)
+            {
+                // Default new approved sellers to Grocery if Admin didn't pass explicit section IDs
+                var defaultSection = await _dbContext.Sections.FirstOrDefaultAsync(s => s.Slug == "grocery")
+                    ?? await _dbContext.Sections.OrderBy(s => s.DisplayOrder).FirstOrDefaultAsync();
+                if (defaultSection != null)
+                {
+                    await SetSellerAllowedSectionsAsync(sellerId, new List<int> { defaultSection.Id }, adminId);
+                }
+            }
+
             return true;
         }
+
+        public async Task<bool> SetSellerAllowedSectionsAsync(Guid sellerId, List<int> sectionIds, string adminId)
+        {
+            var seller = await _dbContext.Sellers.FirstOrDefaultAsync(s => s.Id == sellerId);
+            if (seller == null) return false;
+
+            var distinctIds = (sectionIds ?? new List<int>()).Distinct().ToList();
+            var validSectionIds = await _dbContext.Sections
+                .Where(s => distinctIds.Contains(s.Id) && s.IsActive)
+                .Select(s => s.Id)
+                .ToListAsync();
+
+            var existing = await _dbContext.SellerSections
+                .Where(ss => ss.SellerId == sellerId)
+                .ToListAsync();
+            _dbContext.SellerSections.RemoveRange(existing);
+
+            foreach (var secId in validSectionIds)
+            {
+                _dbContext.SellerSections.Add(new SellerSection
+                {
+                    SellerId = sellerId,
+                    SectionId = secId,
+                    AllowedAt = DateTime.UtcNow,
+                    AllowedBy = adminId
+                });
+            }
+
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+
         public async Task<bool> RejectSellerAsync(int sellerId, string adminId)
         {
             var seller = await _sellerRepository.GetByIdAsync(sellerId);
@@ -123,18 +193,38 @@ namespace GroCartAPI.Service
 
         public async Task<IEnumerable<SellerResponseDto>> GetAllSellersAsync()
         {
-            return await _sellerRepository.GetAsync(
-                 selector: s => new SellerResponseDto
-                 {
-                     Id = s.Id,
-                     StoreName = s.StoreName,
-                     PhoneNumber = s.PhoneNumber,
-                     UserId = s.UserId,
-                     IsApproved = s.IsApproved,
-                     ApprovedAt = s.ApprovedAt,
-                     ApprovedBy = s.ApprovedBy
-                 }
-             );
+            return await _dbContext.Sellers
+                .AsNoTracking()
+                .Include(s => s.AllowedSections)
+                .ThenInclude(ss => ss.Section)
+                .Include(s => s.AllowedZones)
+                .Select(s => new SellerResponseDto
+                {
+                    Id = s.Id,
+                    StoreName = s.StoreName,
+                    PhoneNumber = s.PhoneNumber,
+                    UserId = s.UserId,
+                    IsApproved = s.IsApproved,
+                    ApprovedAt = s.ApprovedAt,
+                    ApprovedBy = s.ApprovedBy,
+                    Address = s.Address,
+                    PinCode = s.PinCode,
+                    City = s.City,
+                    Latitude = s.Latitude,
+                    Longitude = s.Longitude,
+                    DeliveryRadiusKm = s.DeliveryRadiusKm,
+                    RestrictToAllowedZones = s.RestrictToAllowedZones,
+                    AllowedZoneIds = s.AllowedZones.Select(z => z.DeliveryPointId).ToList(),
+                    AllowedSections = s.AllowedSections
+                        .Where(ss => ss.Section != null)
+                        .Select(ss => new SellerSectionSummaryDto
+                        {
+                            Id = ss.Section!.Id,
+                            Name = ss.Section.Name,
+                            Slug = ss.Section.Slug
+                        }).ToList()
+                })
+                .ToListAsync();
         }
     }
 }

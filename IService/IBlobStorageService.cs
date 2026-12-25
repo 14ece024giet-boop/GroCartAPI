@@ -15,6 +15,11 @@ namespace GroCartAPI.IService
         Task<string> UploadStreamAsync(Stream stream, string fileName, string contentType, string containerName = "products");
 
         /// <summary>
+        /// Downloads an image from an external web URL (AI/BWG/OFF), uploads it to Cloud Blob Storage, and returns the permanent CDN URL.
+        /// </summary>
+        Task<string?> DownloadAndUploadFromUrlAsync(string imageUrl, string containerName = "products");
+
+        /// <summary>
         /// Deletes a blob given its full URL.
         /// </summary>
         Task<bool> DeleteBlobAsync(string blobUrl, string containerName = "products");

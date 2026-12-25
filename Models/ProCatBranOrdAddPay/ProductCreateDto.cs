@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace GroCartAPI.Models.ProCatBranOrdAddPay
 {
@@ -20,11 +20,16 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
 
         public decimal DiscountPrice { get; set; }
 
+        public string? Barcode { get; set; }
+        public decimal? SuggestedMrp { get; set; }
+
         public string? UnitSize { get; set; }
 
         public string? Description { get; set; }
 
-        public bool IsBestSelling { get; set; }
-        public bool IsExclusive { get; set; }
+        public bool IsMasterProduct { get; set; } = false;
+        public bool IsApprovedByAdmin { get; set; } = true;
+        public bool IsBestSelling { get; set; } = false;
+        public bool IsExclusive { get; set; } = false;
     }
 }

@@ -1,4 +1,4 @@
-﻿using GroCartAPI.IRepository;
+using GroCartAPI.IRepository;
 using GroCartAPI.IService;
 using GroCartAPI.Models.ProCatBranOrdAddPay;
 using GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Delivery;
@@ -14,7 +14,6 @@ namespace GroCartAPI.Service
             _repo = repo;
         }
 
-        // 🔹 GET ALL
         public async Task<IEnumerable<DeliveryPointDto>> GetAllAsync()
         {
             return await _repo.GetAsync(
@@ -23,12 +22,16 @@ namespace GroCartAPI.Service
                 {
                     Id = x.Id,
                     Name = x.Name,
-                    Address = x.Address
+                    Address = x.Address,
+                    PinCode = x.PinCode,
+                    City = x.City,
+                    Latitude = x.Latitude,
+                    Longitude = x.Longitude,
+                    IsActive = x.IsActive
                 }
             );
         }
 
-        // 🔹 GET BY ID
         public async Task<DeliveryPointDto?> GetByIdAsync(int id)
         {
             var result = await _repo.GetAsync(
@@ -37,26 +40,34 @@ namespace GroCartAPI.Service
                 {
                     Id = x.Id,
                     Name = x.Name,
-                    Address = x.Address
+                    Address = x.Address,
+                    PinCode = x.PinCode,
+                    City = x.City,
+                    Latitude = x.Latitude,
+                    Longitude = x.Longitude,
+                    IsActive = x.IsActive
                 }
             );
 
             return result.FirstOrDefault();
         }
 
-        // 🔹 CREATE
         public async Task AddAsync(CreateDeliveryPointDto dto)
         {
             var entity = new DeliveryPointAddress
             {
                 Name = dto.Name,
-                Address = dto.Address
+                Address = dto.Address,
+                PinCode = dto.PinCode?.Trim(),
+                City = dto.City?.Trim(),
+                Latitude = dto.Latitude,
+                Longitude = dto.Longitude,
+                IsActive = dto.IsActive
             };
 
             await _repo.AddAsync(entity);
         }
 
-        // 🔹 UPDATE
         public async Task<bool> UpdateAsync(int id, UpdateDeliveryPointDto dto)
         {
             var entity = await _repo.GetByIdAsync(id);
@@ -64,20 +75,22 @@ namespace GroCartAPI.Service
 
             entity.Name = dto.Name;
             entity.Address = dto.Address;
+            entity.PinCode = dto.PinCode?.Trim();
+            entity.City = dto.City?.Trim();
+            entity.Latitude = dto.Latitude;
+            entity.Longitude = dto.Longitude;
+            entity.IsActive = dto.IsActive;
 
             _repo.Update(entity);
-
             return true;
         }
 
-        // 🔹 DELETE
         public async Task<bool> DeleteAsync(int id)
         {
             var entity = await _repo.GetByIdAsync(id);
             if (entity == null) return false;
 
             _repo.Delete(entity);
-
             return true;
         }
     }

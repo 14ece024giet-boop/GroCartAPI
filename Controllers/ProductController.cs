@@ -1,8 +1,10 @@
+using GroCartAPI.Database;
 using GroCartAPI.IService;
 using GroCartAPI.Models;
 using GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace GroCartAPI.Controllers
@@ -12,10 +14,12 @@ namespace GroCartAPI.Controllers
     public class ProductController : ControllerBase
     {
         private readonly IProductService _service;
+        private readonly ApplicationDbContext _db;
 
-        public ProductController(IProductService service)
+        public ProductController(IProductService service, ApplicationDbContext db)
         {
             _service = service;
+            _db = db;
         }
 
         // 🔥 HOME SCREEN API WITH RICH MULTI-CATEGORY SECTIONS
@@ -79,7 +83,7 @@ namespace GroCartAPI.Controllers
         }
 
         [HttpPost]
-        [Authorize]
+        [Authorize(Roles = "Seller,Admin")]
         public async Task<IActionResult> Create(ProductCreateDto dto)
         {
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
@@ -88,12 +92,31 @@ namespace GroCartAPI.Controllers
                 return Unauthorized("User not authorized.");
 
             var result = await _service.CreateProductAsync(dto, userId);
+            if (!result.Success && !result.AlreadyInStore)
+                return StatusCode(StatusCodes.Status403Forbidden, result);
+
             return Ok(result);
         }
 
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Seller,Admin")]
         public async Task<IActionResult> Delete(int id)
         {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized("User not authorized.");
+
+            if (!User.IsInRole("Admin"))
+            {
+                var product = await _db.Products
+                    .AsNoTracking()
+                    .Include(p => p.Seller)
+                    .FirstOrDefaultAsync(p => p.Id == id);
+                if (product == null) return NotFound();
+                if (product.Seller?.UserId != userId)
+                    return Forbid();
+            }
+
             var deleted = await _service.DeleteProductAsync(id);
             if (!deleted) return NotFound();
 

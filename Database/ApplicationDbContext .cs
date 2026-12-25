@@ -15,6 +15,8 @@ namespace GroCartAPI.Database
         // DbSets
         public DbSet<RefreshToken> RefreshTokens { get; set; }
         public DbSet<Product> Products { get; set; }
+        public DbSet<Section> Sections { get; set; }
+        public DbSet<SellerSection> SellerSections { get; set; }
         public DbSet<Category> Categories { get; set; }
         public DbSet<Brand> Brands { get; set; }
         public DbSet<Basket> Baskets { get; set; }
@@ -25,6 +27,9 @@ namespace GroCartAPI.Database
         public DbSet<UserAddress> UserAddresses { get; set; }
         public DbSet<DeliveryPointAddress> DeliveryPointAddresses { get; set; }
         public DbSet<Seller> Sellers { get; set; }
+        public DbSet<SellerDeliveryZone> SellerDeliveryZones { get; set; }
+        public DbSet<Wallet> Wallets { get; set; }
+        public DbSet<WalletTransaction> WalletTransactions { get; set; }
         public DbSet<ApiErrorLog> ApiErrorLogs { get; set; }
         public DbSet<Banner> Banners { get; set; }
         public DbSet<FlashSale> FlashSales { get; set; }
@@ -33,6 +38,8 @@ namespace GroCartAPI.Database
         public DbSet<ProductVariant> ProductVariants { get; set; }
         public DbSet<DeliveryFeeConfig> DeliveryFeeConfigs { get; set; }
         public DbSet<SearchSynonym> SearchSynonyms { get; set; }
+        public DbSet<MasterProduct> MasterProducts { get; set; }
+        public DbSet<StagedProduct> StagedProducts { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -148,6 +155,21 @@ namespace GroCartAPI.Database
                 .HasForeignKey(o => o.UserAddressId)
                 .OnDelete(DeleteBehavior.NoAction);
 
+            builder.Entity<Order>()
+                .HasOne(o => o.Seller)
+                .WithMany()
+                .HasForeignKey(o => o.SellerId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            builder.Entity<Order>()
+                .HasIndex(o => o.CheckoutBatchId);
+
+            builder.Entity<Order>()
+                .HasIndex(o => o.RiderId);
+
+            builder.Entity<Order>()
+                .HasIndex(o => o.Status);
+
             // ===============================
             // OrderItem Relationships
             // ===============================
@@ -177,6 +199,38 @@ namespace GroCartAPI.Database
                 .WithMany(dp => dp.UserAddresses)
                 .HasForeignKey(ua => ua.DeliveryPointId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // ===============================
+            // Section & SellerAllowedSections
+            // ===============================
+            builder.Entity<Section>(entity =>
+            {
+                entity.HasKey(s => s.Id);
+                entity.HasIndex(s => s.Slug).IsUnique();
+                entity.HasIndex(s => s.Name);
+            });
+
+            builder.Entity<Category>()
+                .HasOne(c => c.Section)
+                .WithMany(s => s.Categories)
+                .HasForeignKey(c => c.SectionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<SellerSection>(entity =>
+            {
+                entity.HasKey(ss => ss.Id);
+                entity.HasIndex(ss => new { ss.SellerId, ss.SectionId }).IsUnique();
+
+                entity.HasOne(ss => ss.Seller)
+                    .WithMany(s => s.AllowedSections)
+                    .HasForeignKey(ss => ss.SellerId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(ss => ss.Section)
+                    .WithMany(sec => sec.SellerSections)
+                    .HasForeignKey(ss => ss.SectionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
 
             // ===============================
             // Seller Unique Constraint
@@ -230,6 +284,70 @@ namespace GroCartAPI.Database
             builder.Entity<Product>()
                 .Property(p => p.Price)
                 .HasColumnType("decimal(18,2)");
+
+            // ===============================
+            // MasterProduct (Option A) Indexes & Relationships
+            // ===============================
+            builder.Entity<MasterProduct>(entity =>
+            {
+                entity.HasKey(m => m.Id);
+                entity.HasIndex(m => m.Barcode);
+                entity.HasIndex(m => m.Name);
+
+                entity.HasOne(m => m.Category)
+                    .WithMany()
+                    .HasForeignKey(m => m.CategoryId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(m => m.Brand)
+                    .WithMany()
+                    .HasForeignKey(m => m.BrandId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // Product (Seller Store Inventory) -> MasterProduct Relationship
+            builder.Entity<Product>()
+                .HasOne(p => p.MasterProduct)
+                .WithMany(m => m.SellerProducts)
+                .HasForeignKey(p => p.MasterProductId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            builder.Entity<SellerDeliveryZone>(entity =>
+            {
+                entity.HasKey(z => z.Id);
+                entity.HasIndex(z => new { z.SellerId, z.DeliveryPointId }).IsUnique();
+
+                entity.HasOne(z => z.Seller)
+                    .WithMany(s => s.AllowedZones)
+                    .HasForeignKey(z => z.SellerId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(z => z.DeliveryPointAddress)
+                    .WithMany(d => d.SellerZones)
+                    .HasForeignKey(z => z.DeliveryPointId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<Wallet>(entity =>
+            {
+                entity.HasKey(w => w.Id);
+                entity.HasIndex(w => w.UserId).IsUnique();
+                entity.HasOne(w => w.User)
+                    .WithMany()
+                    .HasForeignKey(w => w.UserId)
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+            builder.Entity<WalletTransaction>(entity =>
+            {
+                entity.HasKey(t => t.Id);
+                entity.HasIndex(t => t.OrderId);
+                entity.HasIndex(t => t.CreatedAt);
+                entity.HasOne(t => t.Wallet)
+                    .WithMany(w => w.Transactions)
+                    .HasForeignKey(t => t.WalletId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
         }
     }
 }

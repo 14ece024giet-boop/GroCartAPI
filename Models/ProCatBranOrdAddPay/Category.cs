@@ -25,6 +25,10 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
         [Required]
         public string Name { get; set; } = string.Empty;
 
+        [ForeignKey(nameof(Section))]
+        public int? SectionId { get; set; }
+        public Section? Section { get; set; }
+
         public CategoryProfileType ProfileType { get; set; } = CategoryProfileType.DefaultGeneralFMCG;
 
         [Column(TypeName = "decimal(5,2)")]

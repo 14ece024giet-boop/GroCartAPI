@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace GroCartAPI.Models.ProCatBranOrdAddPay
@@ -21,5 +21,7 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay
         public int Quantity { get; set; }
 
         public decimal UnitPrice { get; set; }
+
+        public int? FlashSaleProductId { get; set; }
     }
 }
