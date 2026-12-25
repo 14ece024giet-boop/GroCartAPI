@@ -1,5 +1,7 @@
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
+using CloudinaryDotNet;
+using CloudinaryDotNet.Actions;
 using GroCartAPI.IService;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -17,6 +19,7 @@ namespace GroCartAPI.Service
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<BlobStorageService> _logger;
         private readonly string? _connectionString;
+        private readonly Cloudinary? _cloudinary;
 
         public BlobStorageService(
             IConfiguration configuration,
@@ -30,7 +33,29 @@ namespace GroCartAPI.Service
             _httpContextAccessor = httpContextAccessor;
             _httpClientFactory = httpClientFactory;
             _logger = logger;
-            _connectionString = _configuration["AzureBlobStorage:ConnectionString"];
+            _connectionString =
+                _configuration["AzureBlobStorage:ConnectionString"] ??
+                _configuration["AzureBlob:ConnectionString"];
+
+            string? cloudName = _configuration["Cloudinary:CloudName"];
+            string? apiKey = _configuration["Cloudinary:ApiKey"];
+            string? apiSecret = _configuration["Cloudinary:ApiSecret"];
+            if (!string.IsNullOrWhiteSpace(cloudName) &&
+                !string.IsNullOrWhiteSpace(apiKey) &&
+                !string.IsNullOrWhiteSpace(apiSecret) &&
+                !cloudName.Contains("<", StringComparison.Ordinal))
+            {
+                _cloudinary = new Cloudinary(new Account(cloudName, apiKey, apiSecret));
+            }
+        }
+
+        private bool HasRealAzureConnection()
+        {
+            return !string.IsNullOrWhiteSpace(_connectionString)
+                && !_connectionString.Contains("YOUR_AZURE_", StringComparison.OrdinalIgnoreCase)
+                && !_connectionString.Contains("AccountName=YOUR", StringComparison.OrdinalIgnoreCase)
+                && !_connectionString.Contains("<your_connection_string>", StringComparison.OrdinalIgnoreCase)
+                && !_connectionString.Contains("<prod_azure_storage_connection_string>", StringComparison.OrdinalIgnoreCase);
         }
 
         public async Task<string> UploadImageAsync(IFormFile file, string containerName = "products")
@@ -54,8 +79,9 @@ namespace GroCartAPI.Service
             if (string.IsNullOrWhiteSpace(imageUrl))
                 return null;
 
-            // If already on our own blob or cdn, check if it's real
-            if (imageUrl.Contains(".blob.core.windows.net"))
+            // If already on our own blob or CDN, return as-is
+            if (imageUrl.Contains(".blob.core.windows.net", StringComparison.OrdinalIgnoreCase) ||
+                imageUrl.Contains("cloudinary.com", StringComparison.OrdinalIgnoreCase))
                 return imageUrl;
 
             var webRoot = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
@@ -120,12 +146,8 @@ namespace GroCartAPI.Service
 
         public async Task<string> UploadStreamAsync(Stream stream, string fileName, string contentType, string containerName = "products")
         {
-            // 1. Try Azure Blob Storage if real Connection String is available
-            bool isRealAzureConnection = !string.IsNullOrWhiteSpace(_connectionString) 
-                && !_connectionString.Contains("YOUR_AZURE_") 
-                && !_connectionString.Contains("AccountName=YOUR");
-
-            if (isRealAzureConnection)
+            // 1. Priority 1: Azure Blob Storage (when real ConnectionString is configured)
+            if (HasRealAzureConnection())
             {
                 try
                 {
@@ -144,11 +166,40 @@ namespace GroCartAPI.Service
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Failed to upload to Azure Blob Storage. Falling back to local storage.");
+                    _logger.LogError(ex, "Failed to upload to Azure Blob Storage. Falling back to Cloudinary/local.");
                 }
             }
 
-            // 2. Graceful Fallback: Local wwwroot Static Storage
+            // 2. Priority 2: Cloudinary CDN (active until shifting to Azure Blob)
+            if (_cloudinary != null)
+            {
+                try
+                {
+                    stream.Position = 0;
+                    string cleanPublicId = Path.GetFileNameWithoutExtension(fileName);
+                    var uploadParams = new ImageUploadParams
+                    {
+                        File = new FileDescription(fileName, stream),
+                        Folder = $"grocart/{containerName.ToLowerInvariant()}",
+                        PublicId = cleanPublicId,
+                        Overwrite = true
+                    };
+
+                    var uploadResult = await _cloudinary.UploadAsync(uploadParams);
+                    if (uploadResult?.SecureUrl != null)
+                    {
+                        _logger.LogInformation("Uploaded {FileName} to Cloudinary folder grocart/{ContainerName}", fileName, containerName);
+                        return uploadResult.SecureUrl.ToString();
+                    }
+                    _logger.LogWarning("Cloudinary upload returned empty SecureUrl for {FileName}: {Err}", fileName, uploadResult?.Error?.Message);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to upload {FileName} to Cloudinary. Falling back to local storage.", fileName);
+                }
+            }
+
+            // 3. Graceful Fallback: Local wwwroot Static Storage
             var webRoot = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
             var uploadsFolder = Path.Combine(webRoot, "uploads", containerName);
             if (!Directory.Exists(uploadsFolder))
@@ -167,7 +218,7 @@ namespace GroCartAPI.Service
             var baseUrl = request != null ? $"{request.Scheme}://{request.Host}" : "http://localhost:5000";
             var localUrl = $"{baseUrl}/uploads/{containerName}/{fileName}";
 
-            _logger.LogInformation("Saved image to cloud/local storage at {FilePath} with URL {Url}", filePath, localUrl);
+            _logger.LogInformation("Saved image to local storage at {FilePath} with URL {Url}", filePath, localUrl);
             return localUrl;
         }
 
@@ -175,11 +226,7 @@ namespace GroCartAPI.Service
         {
             if (string.IsNullOrWhiteSpace(blobUrl)) return false;
 
-            bool isRealAzureConnection = !string.IsNullOrWhiteSpace(_connectionString) 
-                && !_connectionString.Contains("YOUR_AZURE_") 
-                && !_connectionString.Contains("AccountName=YOUR");
-
-            if (isRealAzureConnection)
+            if (HasRealAzureConnection() && blobUrl.Contains(".blob.core.windows.net", StringComparison.OrdinalIgnoreCase))
             {
                 try
                 {

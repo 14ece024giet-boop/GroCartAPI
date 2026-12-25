@@ -43,6 +43,7 @@ namespace GroCartAPI.Service
         private readonly IOpenFoodFactsService _openFoodFactsService;
         private readonly ISaiSupermarketCatalogService _saiCatalogService;
         private readonly IBwgCatalogService _bwgCatalogService;
+        private readonly IBlobStorageService _blobStorageService;
         private readonly HttpClient _httpClient;
         private readonly ILogger<ProductStudioImageService> _logger;
         private readonly Cloudinary? _cloudinary;
@@ -53,6 +54,7 @@ namespace GroCartAPI.Service
             IOpenFoodFactsService openFoodFactsService,
             ISaiSupermarketCatalogService saiCatalogService,
             IBwgCatalogService bwgCatalogService,
+            IBlobStorageService blobStorageService,
             HttpClient httpClient,
             IConfiguration configuration,
             ILogger<ProductStudioImageService> logger)
@@ -62,6 +64,7 @@ namespace GroCartAPI.Service
             _openFoodFactsService = openFoodFactsService;
             _saiCatalogService = saiCatalogService;
             _bwgCatalogService = bwgCatalogService;
+            _blobStorageService = blobStorageService;
             _httpClient = httpClient;
             _logger = logger;
 
@@ -503,9 +506,7 @@ namespace GroCartAPI.Service
                 var uploadResult = await _cloudinary!.UploadAsync(uploadParams, cancellationToken);
                 if (uploadResult?.SecureUrl != null)
                 {
-                    string packshotUrl = uploadResult.SecureUrl.ToString();
-                    string? localCached = await DownloadAndCacheImageAsync(packshotUrl, productsDir, cancellationToken);
-                    return localCached ?? packshotUrl;
+                    return uploadResult.SecureUrl.ToString();
                 }
             }
             catch (Exception ex)
@@ -542,9 +543,13 @@ namespace GroCartAPI.Service
 
                 string ext = ResolveImageExtension(contentType, imageUrl);
                 string fileName = $"{Guid.NewGuid():N}{ext}";
-                string filePath = Path.Combine(productsDir, fileName);
-                await File.WriteAllBytesAsync(filePath, bytes, cts.Token);
-                return $"/uploads/products/{fileName}";
+                using var ms = new MemoryStream(bytes);
+                string savedUrl = await _blobStorageService.UploadStreamAsync(
+                    ms,
+                    fileName,
+                    contentType ?? "image/jpeg",
+                    "products");
+                return savedUrl;
             }
             catch (Exception ex)
             {
