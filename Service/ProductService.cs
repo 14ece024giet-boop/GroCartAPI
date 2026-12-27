@@ -49,7 +49,7 @@ namespace GroCartAPI.Service
             }
 
             var request = _httpContextAccessor?.HttpContext?.Request;
-            var baseUrl = "https://grocart-api-uat.onrender.com";
+            var baseUrl = "https://grocart-api.onrender.com";
             if (request != null && request.Host.HasValue)
             {
                 var scheme = "https";

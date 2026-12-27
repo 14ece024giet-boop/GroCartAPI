@@ -106,9 +106,14 @@ async Task SeedRolesAsync(IServiceProvider services)
     }
 }
 
-var rawConn = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? Environment.GetEnvironmentVariable("DATABASE_URL")
-    ?? builder.Configuration["DATABASE_URL"];
+var rawConnCandidates = new[]
+{
+    builder.Configuration.GetConnectionString("DefaultConnection"),
+    Environment.GetEnvironmentVariable("DATABASE_URL"),
+    builder.Configuration["DATABASE_URL"],
+    Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection"),
+};
+var rawConn = rawConnCandidates.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c));
 
 var connectionString = ParseConnectionString(rawConn);
 bool isPostgres = !string.IsNullOrEmpty(connectionString) &&
@@ -250,14 +255,11 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 // Enable Swagger
-if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("UAT") || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("PORT")))
+app.UseSwagger();
+app.UseSwaggerUI(c =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "GroCart API v1");
-    });
-}
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "GroCart API v1");
+});
 
 if (!app.Environment.IsDevelopment())
 {
@@ -549,16 +551,25 @@ static string? ParseConnectionString(string? rawConn)
 {
     if (string.IsNullOrWhiteSpace(rawConn)) return rawConn;
 
-    if (rawConn.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
-        rawConn.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+    var cleaned = rawConn.Trim().Trim('"', '\'');
+    foreach (var prefix in new[] { "DATABASE_URL=", "DefaultConnection=", "ConnectionStrings__DefaultConnection=" })
+    {
+        if (cleaned.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            cleaned = cleaned.Substring(prefix.Length).Trim().Trim('"', '\'');
+        }
+    }
+
+    if (cleaned.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
+        cleaned.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
     {
         try
         {
-            var cleanUriStr = rawConn.Replace("[", "").Replace("]", "");
+            var cleanUriStr = cleaned.Replace("[", "").Replace("]", "");
             var uri = new Uri(cleanUriStr);
-            var userInfo = uri.UserInfo.Split(':');
-            var username = userInfo[0];
-            var password = userInfo.Length > 1 ? userInfo[1] : "";
+            var userInfo = uri.UserInfo.Split(':', 2);
+            var username = Uri.UnescapeDataString(userInfo[0]);
+            var password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "";
             var p = uri.Port > 0 ? uri.Port : 5432;
             var database = uri.AbsolutePath.TrimStart('/');
             if (string.IsNullOrEmpty(database)) database = "postgres";
@@ -567,9 +578,9 @@ static string? ParseConnectionString(string? rawConn)
         }
         catch
         {
-            return rawConn;
+            return cleaned;
         }
     }
 
-    return rawConn;
+    return cleaned;
 }
