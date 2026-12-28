@@ -173,7 +173,7 @@ builder.Services.AddHttpClient<IAiProductCatalogService, GeminiAiCatalogService>
 builder.Services.AddSingleton<IBarcodeValidationService, BarcodeValidationService>();
 builder.Services.AddHttpClient<IVisionAiProviderClient, VisionAiProviderClient>();
 builder.Services.AddHttpClient<IProductStudioImageService, FlexibleProductStudioImageService>();
-builder.Services.AddHttpClient<IDualPhotoPackagingService, FlexibleDualPhotoPackagingService>();
+builder.Services.AddScoped<IDualPhotoPackagingService, FlexibleDualPhotoPackagingService>();
 
 builder.Services.AddScoped<IBrandService, BrandService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
