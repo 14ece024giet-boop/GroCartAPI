@@ -96,7 +96,7 @@ namespace GroCartAPI.Controllers
 
         /// <summary>
         /// POST /api/ProductMaster/enrich-staged/{id}
-        /// Force re-fetch BWG / OpenFoodFacts / Gemini AI data & image for a staged item
+        /// Force re-fetch AI catalog data & studio image for a staged item
         /// </summary>
         [HttpPost("enrich-staged/{id}")]
         public async Task<IActionResult> EnrichStagedItem(int id)

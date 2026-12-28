@@ -17,26 +17,17 @@ namespace GroCartAPI.Service
     public class AdminCatalogCurationService : IAdminCatalogCurationService
     {
         private readonly ApplicationDbContext _db;
-        private readonly ISaiSupermarketCatalogService _saiCatalogService;
-        private readonly IBwgCatalogService _bwgCatalogService;
-        private readonly IOpenFoodFactsService _openFoodFactsService;
         private readonly IAiProductCatalogService _aiCatalogService;
         private readonly IBlobStorageService _blobStorageService;
         private readonly ILogger<AdminCatalogCurationService> _logger;
 
         public AdminCatalogCurationService(
             ApplicationDbContext db,
-            ISaiSupermarketCatalogService saiCatalogService,
-            IBwgCatalogService bwgCatalogService,
-            IOpenFoodFactsService openFoodFactsService,
             IAiProductCatalogService aiCatalogService,
             IBlobStorageService blobStorageService,
             ILogger<AdminCatalogCurationService> logger)
         {
             _db = db;
-            _saiCatalogService = saiCatalogService;
-            _bwgCatalogService = bwgCatalogService;
-            _openFoodFactsService = openFoodFactsService;
             _aiCatalogService = aiCatalogService;
             _blobStorageService = blobStorageService;
             _logger = logger;
@@ -295,7 +286,7 @@ namespace GroCartAPI.Service
             if (staged == null) return null;
 
             string query = !string.IsNullOrWhiteSpace(staged.Barcode) ? staged.Barcode : staged.RawName;
-            _logger.LogInformation("🔍 [Enrich Staged Item #{Id}] Querying BWG / OFF / AI for '{Query}'...", stagedId, query);
+            _logger.LogInformation("🔍 [Enrich Staged Item #{Id}] Querying AI for '{Query}'...", stagedId, query);
 
             string resolvedTitle = staged.RawName;
             string brand = "Generic";

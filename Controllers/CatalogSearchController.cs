@@ -13,23 +13,17 @@ namespace GroCartAPI.Controllers
     public class CatalogSearchController : ControllerBase
     {
         private readonly ApplicationDbContext _db;
-        private readonly ISaiSupermarketCatalogService _saiCatalogService;
-        private readonly IBwgCatalogService _bwgCatalogService;
         private readonly IAiProductCatalogService _aiCatalogService;
         private readonly IBlobStorageService _blobStorageService;
         private readonly ILogger<CatalogSearchController> _logger;
 
         public CatalogSearchController(
             ApplicationDbContext db,
-            ISaiSupermarketCatalogService saiCatalogService,
-            IBwgCatalogService bwgCatalogService,
             IAiProductCatalogService aiCatalogService,
             IBlobStorageService blobStorageService,
             ILogger<CatalogSearchController> logger)
         {
             _db = db;
-            _saiCatalogService = saiCatalogService;
-            _bwgCatalogService = bwgCatalogService;
             _aiCatalogService = aiCatalogService;
             _blobStorageService = blobStorageService;
             _logger = logger;
@@ -60,12 +54,10 @@ namespace GroCartAPI.Controllers
         }
 
         /// <summary>
-        /// Self-Learning 4-Tier Catalog Search & Auto-Cloud Ingestion:
+        /// Catalog Search & Auto-Cloud Ingestion:
         /// Tier 1: GroCart Master DB (0 cost, <50ms) -> If force=false and verified
-        /// Tier 2: Sai Supermarket (saisupermarket.in) -> Exact Indian supermarket retail catalog (real photo, exact MRP) + Studio Packshot
-        /// Tier 3: Bharat Wholesale Grocery (bwg.co.in) -> Saves image to cloud, creates MasterProduct
-        /// Tier 4: Gemini AI Smart Suggest -> Saves image to cloud, creates MasterProduct (No duplicate AI calls!)
-        /// Tier 5: Fallback to Manual Local Entry
+        /// Tier 2: Vision AI Smart Suggest -> Saves image to cloud, creates MasterProduct
+        /// Tier 3: Fallback to Manual Local Entry
         /// </summary>
         [HttpGet("search")]
         public async Task<IActionResult> Search([FromQuery] string query, [FromQuery] bool force = false)
@@ -110,12 +102,7 @@ namespace GroCartAPI.Controllers
                         {
                             try
                             {
-                                var saiEnrich = await _saiCatalogService.FindBestMatchAsync(cleanQuery);
-                                string? enrichImg = await _aiCatalogService.FindStudioPackshotUrlAsync(saiEnrich?.Brand ?? masterMatch.Brand?.Name ?? "", masterMatch.Name, masterMatch.UnitSize ?? "1 Unit");
-                                if (string.IsNullOrWhiteSpace(enrichImg))
-                                {
-                                    enrichImg = saiEnrich?.ImageUrl;
-                                }
+                                string? enrichImg = await _aiCatalogService.FindStudioPackshotUrlAsync(masterMatch.Brand?.Name ?? "", masterMatch.Name, masterMatch.UnitSize ?? "1 Unit");
 
                                 if (!string.IsNullOrWhiteSpace(enrichImg))
                                 {

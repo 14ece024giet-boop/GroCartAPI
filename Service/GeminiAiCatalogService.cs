@@ -19,7 +19,7 @@ namespace GroCartAPI.Service
     public class AiProductScanResultDto
     {
         public bool Success { get; set; }
-        public string Source { get; set; } = "Bharat Wholesale (BWG)";
+        public string Source { get; set; } = "GroCart AI Catalog";
         public string Title { get; set; } = string.Empty;
         public string Brand { get; set; } = string.Empty;
         public string UnitSize { get; set; } = string.Empty;
@@ -39,7 +39,6 @@ namespace GroCartAPI.Service
         private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
         private readonly ILogger<GeminiAiCatalogService> _logger;
-        private readonly IBwgCatalogService _bwgCatalogService;
         private readonly IServiceProvider _serviceProvider;
         private readonly IErrorLogService _errorLogService;
         private readonly IVisionAiProviderClient _visionAiClient;
@@ -48,7 +47,6 @@ namespace GroCartAPI.Service
             HttpClient httpClient,
             IConfiguration configuration,
             ILogger<GeminiAiCatalogService> logger,
-            IBwgCatalogService bwgCatalogService,
             IServiceProvider serviceProvider,
             IErrorLogService errorLogService,
             IVisionAiProviderClient visionAiClient)
@@ -56,7 +54,6 @@ namespace GroCartAPI.Service
             _httpClient = httpClient;
             _configuration = configuration;
             _logger = logger;
-            _bwgCatalogService = bwgCatalogService;
             _serviceProvider = serviceProvider;
             _errorLogService = errorLogService;
             _visionAiClient = visionAiClient;
@@ -110,22 +107,7 @@ Return only valid raw JSON.";
             if (string.IsNullOrWhiteSpace(query))
                 return new AiProductScanResultDto { Success = false };
 
-            // 1. PRIMARY SOURCE (Tier 1): Bharat Wholesale Grocery (BWG)
-            try
-            {
-                var bwgMatch = await _bwgCatalogService.FindBestMatchAsync(query);
-                if (bwgMatch != null && !string.IsNullOrEmpty(bwgMatch.Title))
-                {
-                    bwgMatch.Source = "Bharat Wholesale Grocery (BWG)";
-                    return bwgMatch;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning("BWG search notice: {Message}", ex.Message);
-            }
-
-            // 2. SECONDARY SOURCE (Tier 2): Configured Vision AI (Indian FMCG / Quick-Commerce Catalog Specialist)
+            // Query Configured Vision AI (Indian FMCG / Quick-Commerce Catalog Specialist)
             string prompt = $@"You are a master catalog manager for Indian Quick-Commerce and Grocery platforms (like Blinkit, BigBasket, JioMart, and DMart).
 A store manager provided this raw item name / barcode: ""{query}"".
 
@@ -206,18 +188,7 @@ Return ONLY valid raw JSON.";
                 _logger.LogWarning("DB photo lookup notice: {Message}", ex.Message);
             }
 
-            // 2. Query BWG Indian catalog for studio packshot
-            try
-            {
-                var bwgMatch = await _bwgCatalogService.FindBestMatchAsync(searchKey);
-                if (bwgMatch != null && !string.IsNullOrEmpty(bwgMatch.ImageUrl))
-                {
-                    return bwgMatch.ImageUrl;
-                }
-            }
-            catch { }
-
-            // 3. Query configured Vision AI for high-resolution studio packshot URL
+            // 2. Query configured Vision AI for high-resolution studio packshot URL
             try
             {
                 string prompt = $@"You are a product imagery specialist for Indian grocery apps (Blinkit, BigBasket, Zepto).
@@ -245,29 +216,7 @@ Return ONLY valid JSON.";
 
         private async Task ResolveStudioHdImageAsync(AiProductScanResultDto item)
         {
-            string searchKey = $"{item.Brand} {item.Title}".Trim();
-
-            // 🌟 Tier 1: Bharat Wholesale (BWG) Verified HD Studio Photo
-            try
-            {
-                var bwgMatch = await _bwgCatalogService.FindBestMatchAsync(searchKey);
-                if (bwgMatch != null)
-                {
-                    if (!string.IsNullOrEmpty(bwgMatch.ImageUrl))
-                    {
-                        item.ImageUrl = bwgMatch.ImageUrl;
-                        item.Source = "Bharat Wholesale (BWG)";
-                        return;
-                    }
-                    if (item.EstimatedMrp <= 0 && bwgMatch.EstimatedMrp > 0)
-                    {
-                        item.EstimatedMrp = bwgMatch.EstimatedMrp;
-                    }
-                }
-            }
-            catch { }
-
-            // 🌟 Tier 2: GroCart Master Catalog HD Studio Photo
+            // 🌟 GroCart Master Catalog HD Studio Photo
             try
             {
                 using var scope = _serviceProvider.CreateScope();

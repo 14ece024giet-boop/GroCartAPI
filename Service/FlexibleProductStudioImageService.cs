@@ -41,17 +41,13 @@ namespace GroCartAPI.Service
             "bigbasket.com", "bbassets.com", "jiomart.com", "blinkit.com", "grofers.com",
             "zeptonow.com", "dmart.in", "amazon.in", "media-amazon.com", "flipkart.com",
             "rukminim", "nykaa.com", "1mg.com", "apollopharmacy.in", "pharmeasy.in",
-            "netmeds.com", "swiggy.com", "instamart", "saisupermarket.in", "bwg.co.in",
-            "openfoodfacts.org", "cloudinary.com"
+            "netmeds.com", "swiggy.com", "instamart", "cloudinary.com"
         };
 
         private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
         private readonly ApplicationDbContext _db;
         private readonly IBlobStorageService _blobStorageService;
-        private readonly IOpenFoodFactsService _openFoodFactsService;
-        private readonly ISaiSupermarketCatalogService _saiCatalogService;
-        private readonly IBwgCatalogService _bwgCatalogService;
         private readonly IWebHostEnvironment _env;
         private readonly ILogger<FlexibleProductStudioImageService> _logger;
 
@@ -62,9 +58,6 @@ namespace GroCartAPI.Service
             IConfiguration configuration,
             ApplicationDbContext db,
             IBlobStorageService blobStorageService,
-            IOpenFoodFactsService openFoodFactsService,
-            ISaiSupermarketCatalogService saiCatalogService,
-            IBwgCatalogService bwgCatalogService,
             IWebHostEnvironment env,
             ILogger<FlexibleProductStudioImageService> logger)
         {
@@ -72,9 +65,6 @@ namespace GroCartAPI.Service
             _configuration = configuration;
             _db = db;
             _blobStorageService = blobStorageService;
-            _openFoodFactsService = openFoodFactsService;
-            _saiCatalogService = saiCatalogService;
-            _bwgCatalogService = bwgCatalogService;
             _env = env;
             _logger = logger;
         }
@@ -128,29 +118,7 @@ namespace GroCartAPI.Service
                 result.Source = "Master Catalog";
             }
 
-            // 2. OpenFoodFacts check for real numeric barcodes
-            if (CatalogNormalizationHelper.IsRealNumericBarcode(barcode))
-            {
-                try
-                {
-                    var offMatch = await _openFoodFactsService.LookupBarcodeAsync(barcode!);
-                    if (offMatch?.Found == true && !string.IsNullOrWhiteSpace(offMatch.ImageUrl))
-                    {
-                        var persistedOff = await DownloadValidateAndStoreAsync(offMatch.ImageUrl, cancellationToken);
-                        if (!string.IsNullOrWhiteSpace(persistedOff) && !collectedUrls.Contains(persistedOff))
-                        {
-                            collectedUrls.Add(persistedOff);
-                            if (result.Source == "Uploaded Photo") result.Source = "OpenFoodFacts";
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning("⚠️ [StudioImage] OpenFoodFacts lookup notice: {Message}", ex.Message);
-                }
-            }
-
-            // 3. Live verified studio search (Serper -> Indian grocery catalogs -> strict Bing fallback)
+            // 2. Live verified studio search (Serper -> strict Bing fallback)
             if (!string.IsNullOrWhiteSpace(query) && collectedUrls.Count < 5)
             {
                 var webImages = await SearchProductImagesInternalAsync(query, brand, maxResults: 5 - collectedUrls.Count, cancellationToken);
@@ -209,14 +177,7 @@ namespace GroCartAPI.Service
                 candidates.AddRange(serperHits);
             }
 
-            // Tier B: Indian Grocery Catalogs (SaiSupermarket + BWG) - strictly scored against query
-            if (candidates.Count < maxResults)
-            {
-                var catalogHits = await SearchIndianCatalogsAsync(query, queryTokens, brandTokens);
-                candidates.AddRange(catalogHits);
-            }
-
-            // Tier C: Bing Image Search fallback ONLY if we still need images AND strictly relevance-checked
+            // Tier B: Bing Image Search fallback ONLY if we still need images AND strictly relevance-checked
             if (candidates.Count < maxResults)
             {
                 var bingHits = await SearchBingStrictFallbackAsync(query, queryTokens, brandTokens, cancellationToken);
@@ -311,46 +272,6 @@ namespace GroCartAPI.Service
             catch (Exception ex)
             {
                 _logger.LogWarning("⚠️ [Serper] Image search notice: {Message}", ex.Message);
-            }
-
-            return results;
-        }
-
-        private async Task<List<ScoredCandidate>> SearchIndianCatalogsAsync(
-            string query,
-            List<string> queryTokens,
-            List<string> brandTokens)
-        {
-            var results = new List<ScoredCandidate>();
-
-            try
-            {
-                var saiHits = await _saiCatalogService.SearchIndianGroceryCatalogAsync(query);
-                foreach (var item in saiHits)
-                {
-                    if (string.IsNullOrWhiteSpace(item.ImageUrl)) continue;
-                    int score = ScoreCandidate(item.ImageUrl, item.Title, queryTokens, brandTokens, bonusFromTrustedApi: 2);
-                    if (score > 0) results.Add(new ScoredCandidate(item.ImageUrl, item.Title, "SaiSupermarket", score));
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning("⚠️ [StudioImage] SaiSupermarket notice: {Message}", ex.Message);
-            }
-
-            try
-            {
-                var bwgHits = await _bwgCatalogService.SearchIndianGroceryCatalogAsync(query);
-                foreach (var item in bwgHits)
-                {
-                    if (string.IsNullOrWhiteSpace(item.ImageUrl)) continue;
-                    int score = ScoreCandidate(item.ImageUrl, item.Title, queryTokens, brandTokens, bonusFromTrustedApi: 2);
-                    if (score > 0) results.Add(new ScoredCandidate(item.ImageUrl, item.Title, "BWG", score));
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning("⚠️ [StudioImage] BWG notice: {Message}", ex.Message);
             }
 
             return results;

@@ -164,9 +164,6 @@ builder.Services.AddScoped<IBasketRepository, BasketRepository>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
 builder.Services.AddScoped<IWishlistService, WishlistService>();
-builder.Services.AddHttpClient<ISaiSupermarketCatalogService, SaiSupermarketCatalogService>();
-builder.Services.AddHttpClient<IBwgCatalogService, BwgCatalogService>();
-builder.Services.AddHttpClient<IOpenFoodFactsService, OpenFoodFactsService>();
 builder.Services.AddHttpClient<IAiProductCatalogService, GeminiAiCatalogService>();
 
 // 🌟 Master Barcode Lookup & Provider-Agnostic Dual-Photo Packaging AI Services

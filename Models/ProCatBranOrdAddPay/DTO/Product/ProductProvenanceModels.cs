@@ -45,7 +45,7 @@ namespace GroCartAPI.Models.ProCatBranOrdAddPay.DTO.Product
     }
 
     /// <summary>
-    /// Candidate product extracted from an external provider (e.g. OpenFoodFacts, GS1).
+    /// Candidate product extracted from an external provider or catalog API.
     /// </summary>
     public class ExternalProductCandidate
     {
