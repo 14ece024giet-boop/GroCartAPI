@@ -42,6 +42,7 @@ namespace GroCartAPI.Service
         private readonly IBwgCatalogService _bwgCatalogService;
         private readonly IServiceProvider _serviceProvider;
         private readonly IErrorLogService _errorLogService;
+        private readonly IVisionAiProviderClient _visionAiClient;
 
         public GeminiAiCatalogService(
             HttpClient httpClient,
@@ -49,7 +50,8 @@ namespace GroCartAPI.Service
             ILogger<GeminiAiCatalogService> logger,
             IBwgCatalogService bwgCatalogService,
             IServiceProvider serviceProvider,
-            IErrorLogService errorLogService)
+            IErrorLogService errorLogService,
+            IVisionAiProviderClient visionAiClient)
         {
             _httpClient = httpClient;
             _configuration = configuration;
@@ -57,25 +59,11 @@ namespace GroCartAPI.Service
             _bwgCatalogService = bwgCatalogService;
             _serviceProvider = serviceProvider;
             _errorLogService = errorLogService;
-        }
-
-        private string GetApiKey()
-        {
-            var candidates = new[]
-            {
-                _configuration["Gemini:ApiKey"],
-                Environment.GetEnvironmentVariable("Gemini__ApiKey"),
-                Environment.GetEnvironmentVariable("GEMINI_API_KEY"),
-                _configuration["GeminiApiKey"]
-            };
-            return candidates.FirstOrDefault(k => !string.IsNullOrWhiteSpace(k))?.Trim() ?? "";
+            _visionAiClient = visionAiClient;
         }
 
         public async Task<AiProductScanResultDto> AnalyzeProductPhotoAsync(byte[] imageBytes, string mimeType)
         {
-            string apiKey = GetApiKey();
-            string base64Image = Convert.ToBase64String(imageBytes);
-
             string prompt = @"You are a master retail OCR catalog expert specializing in Indian FMCG grocery and beverage packages.
 Analyze this product packaging photo with strict precision:
 1. BRAND: Identify the primary brand logo (e.g. 'Pepsi', 'Coca-Cola', 'Yoga Bar', 'Tata', 'Aashirvaad', 'Maggi', 'Nestle', 'Britannia', 'Amul', 'Fortune', 'Cadbury').
@@ -105,35 +93,8 @@ Output a strict JSON object:
 }
 Return only valid raw JSON.";
 
-            var requestBody = new
-            {
-                contents = new[]
-                {
-                    new
-                    {
-                        parts = new object[]
-                        {
-                            new { text = prompt },
-                            new
-                            {
-                                inline_data = new
-                                {
-                                    mime_type = string.IsNullOrEmpty(mimeType) ? "image/jpeg" : mimeType,
-                                    data = base64Image
-                                }
-                            }
-                        }
-                    }
-                },
-                generationConfig = new
-                {
-                    response_mime_type = "application/json",
-                    temperature = 0.1
-                }
-            };
-
-            var aiResult = await CallGeminiApiAsync(apiKey, requestBody);
-            aiResult.Source = "Gemini 3.6 Flash Vision";
+            var aiResult = await CallVisionAiAsync(prompt, new[] { new VisionImageInput(imageBytes, string.IsNullOrEmpty(mimeType) ? "image/jpeg" : mimeType) });
+            aiResult.Source = "AI Vision Catalog";
 
             // Multi-tier HD Studio Image Resolver Cascade (1. BWG -> 2. GroCart Master DB)
             if (aiResult.Success && !string.IsNullOrWhiteSpace(aiResult.Title))
@@ -164,8 +125,7 @@ Return only valid raw JSON.";
                 _logger.LogWarning("BWG search notice: {Message}", ex.Message);
             }
 
-            // 2. SECONDARY SOURCE (Tier 2): Gemini 3.6 Flash AI (Indian FMCG / Quick-Commerce Catalog Specialist)
-            string apiKey = GetApiKey();
+            // 2. SECONDARY SOURCE (Tier 2): Configured Vision AI (Indian FMCG / Quick-Commerce Catalog Specialist)
             string prompt = $@"You are a master catalog manager for Indian Quick-Commerce and Grocery platforms (like Blinkit, BigBasket, JioMart, and DMart).
 A store manager provided this raw item name / barcode: ""{query}"".
 
@@ -192,27 +152,8 @@ Output a strict JSON object:
 }}
 Return ONLY valid raw JSON.";
 
-            var requestBody = new
-            {
-                contents = new[]
-                {
-                    new
-                    {
-                        parts = new object[]
-                        {
-                            new { text = prompt }
-                        }
-                    }
-                },
-                generationConfig = new
-                {
-                    response_mime_type = "application/json",
-                    temperature = 0.1
-                }
-            };
-
-            var aiResult = await CallGeminiApiAsync(apiKey, requestBody);
-            aiResult.Source = "Gemini 3.6 Flash Indian FMCG AI";
+            var aiResult = await CallVisionAiAsync(prompt, Array.Empty<VisionImageInput>());
+            aiResult.Source = "AI Indian FMCG Catalog";
 
             if (aiResult.Success && !string.IsNullOrWhiteSpace(aiResult.Title))
             {
@@ -276,13 +217,10 @@ Return ONLY valid raw JSON.";
             }
             catch { }
 
-            // 3. Query Gemini AI for high-resolution studio packshot URL
+            // 3. Query configured Vision AI for high-resolution studio packshot URL
             try
             {
-                string apiKey = GetApiKey();
-                if (!string.IsNullOrEmpty(apiKey))
-                {
-                    string prompt = $@"You are a product imagery specialist for Indian grocery apps (Blinkit, BigBasket, Zepto).
+                string prompt = $@"You are a product imagery specialist for Indian grocery apps (Blinkit, BigBasket, Zepto).
 For the product: '{brand} {productTitle} ({unitSize})', provide a verified direct image URL of the official packaging (white background studio packshot) from major Indian FMCG/retail sources if known, or return an empty string.
 
 Output JSON:
@@ -291,29 +229,15 @@ Output JSON:
 }}
 Return ONLY valid JSON.";
 
-                    var requestBody = new
-                    {
-                        contents = new[]
-                        {
-                            new { parts = new object[] { new { text = prompt } } }
-                        },
-                        generationConfig = new
-                        {
-                            response_mime_type = "application/json",
-                            temperature = 0.1
-                        }
-                    };
-
-                    var aiResult = await CallGeminiApiAsync(apiKey, requestBody);
-                    if (aiResult != null && !string.IsNullOrWhiteSpace(aiResult.ImageUrl))
-                    {
-                        return aiResult.ImageUrl;
-                    }
+                var aiResult = await CallVisionAiAsync(prompt, Array.Empty<VisionImageInput>());
+                if (aiResult != null && !string.IsNullOrWhiteSpace(aiResult.ImageUrl))
+                {
+                    return aiResult.ImageUrl;
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogWarning("Gemini studio image finder notice: {Message}", ex.Message);
+                _logger.LogWarning("AI studio image finder notice: {Message}", ex.Message);
             }
 
             return null;
@@ -369,93 +293,29 @@ Return ONLY valid JSON.";
             catch { }
         }
 
-        private async Task<AiProductScanResultDto> CallGeminiApiAsync(string apiKey, object requestBody)
+        private async Task<AiProductScanResultDto> CallVisionAiAsync(string prompt, IReadOnlyList<VisionImageInput> images)
         {
+            var aiResponse = await _visionAiClient.GenerateJsonAsync(prompt, images);
+            if (!aiResponse.Success || string.IsNullOrWhiteSpace(aiResponse.JsonText))
+            {
+                return new AiProductScanResultDto { Success = false };
+            }
+
             try
             {
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(35));
-                string endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key={apiKey}";
-                var content = new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
+                var parsed = JsonSerializer.Deserialize<AiProductScanResultDto>(
+                    aiResponse.JsonText,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
-                var response = await _httpClient.PostAsync(endpoint, content, cts.Token);
-                if (response.IsSuccessStatusCode)
+                if (parsed != null)
                 {
-                    var responseJson = await response.Content.ReadAsStringAsync();
-                    using var doc = JsonDocument.Parse(responseJson);
-                    var candidates = doc.RootElement.GetProperty("candidates");
-                    if (candidates.GetArrayLength() > 0)
-                    {
-                        var parts = candidates[0].GetProperty("content").GetProperty("parts");
-                        string? rawText = null;
-                        foreach (var part in parts.EnumerateArray())
-                        {
-                            if (part.TryGetProperty("text", out var textProp))
-                            {
-                                rawText = textProp.GetString();
-                                if (!string.IsNullOrWhiteSpace(rawText)) break;
-                            }
-                        }
-
-                        if (!string.IsNullOrEmpty(rawText))
-                        {
-                            var cleanJson = rawText.Trim();
-                            if (cleanJson.StartsWith("```json", StringComparison.OrdinalIgnoreCase))
-                            {
-                                cleanJson = cleanJson.Substring(7);
-                            }
-                            else if (cleanJson.StartsWith("```"))
-                            {
-                                cleanJson = cleanJson.Substring(3);
-                            }
-                            if (cleanJson.EndsWith("```"))
-                            {
-                                cleanJson = cleanJson.Substring(0, cleanJson.Length - 3);
-                            }
-                            cleanJson = cleanJson.Trim();
-
-                            var parsed = JsonSerializer.Deserialize<AiProductScanResultDto>(cleanJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                            if (parsed != null)
-                            {
-                                parsed.Success = true;
-                                return parsed;
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    var errorBody = await response.Content.ReadAsStringAsync();
-                    _logger.LogWarning("Gemini API returned status {StatusCode}: {ErrorBody}", response.StatusCode, errorBody);
-                    Console.WriteLine($"[Gemini AI Error] {response.StatusCode}: {errorBody}");
-
-                    await _errorLogService.LogErrorAsync(new ApiErrorLog
-                    {
-                        CorrelationId = Guid.NewGuid().ToString("N"),
-                        Timestamp = DateTime.UtcNow,
-                        HttpMethod = "POST",
-                        RequestPath = "/api/ai/catalog/gemini-api",
-                        StatusCode = (int)response.StatusCode,
-                        ExceptionType = response.StatusCode == System.Net.HttpStatusCode.TooManyRequests ? "GeminiRateLimit429" : "GeminiApiError",
-                        ExceptionMessage = $"Gemini Vision API returned HTTP {(int)response.StatusCode} ({response.StatusCode}). Quota or rate limit exceeded.",
-                        ResponseBody = errorBody.Length > 2000 ? errorBody.Substring(0, 2000) : errorBody
-                    });
+                    parsed.Success = true;
+                    return parsed;
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error calling Gemini AI API");
-
-                await _errorLogService.LogErrorAsync(new ApiErrorLog
-                {
-                    CorrelationId = Guid.NewGuid().ToString("N"),
-                    Timestamp = DateTime.UtcNow,
-                    HttpMethod = "POST",
-                    RequestPath = "/api/ai/catalog/gemini-api",
-                    StatusCode = 500,
-                    ExceptionType = ex.GetType().FullName ?? "GeminiException",
-                    ExceptionMessage = ex.Message,
-                    StackTrace = ex.StackTrace
-                });
+                _logger.LogWarning("Failed to parse Vision AI JSON from {Provider}: {Message}", aiResponse.Provider, ex.Message);
             }
 
             return new AiProductScanResultDto { Success = false };

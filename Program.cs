@@ -169,10 +169,11 @@ builder.Services.AddHttpClient<IBwgCatalogService, BwgCatalogService>();
 builder.Services.AddHttpClient<IOpenFoodFactsService, OpenFoodFactsService>();
 builder.Services.AddHttpClient<IAiProductCatalogService, GeminiAiCatalogService>();
 
-// 🌟 Master Barcode Lookup & Dual-Photo Packaging AI Services
+// 🌟 Master Barcode Lookup & Provider-Agnostic Dual-Photo Packaging AI Services
 builder.Services.AddSingleton<IBarcodeValidationService, BarcodeValidationService>();
-builder.Services.AddHttpClient<IProductStudioImageService, ProductStudioImageService>();
-builder.Services.AddHttpClient<IDualPhotoPackagingService, DualPhotoPackagingService>();
+builder.Services.AddHttpClient<IVisionAiProviderClient, VisionAiProviderClient>();
+builder.Services.AddHttpClient<IProductStudioImageService, FlexibleProductStudioImageService>();
+builder.Services.AddHttpClient<IDualPhotoPackagingService, FlexibleDualPhotoPackagingService>();
 
 builder.Services.AddScoped<IBrandService, BrandService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();

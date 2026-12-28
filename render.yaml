@@ -14,3 +14,13 @@ services:
         sync: false # Set securely in Render dashboard
       - key: JwtSettings__SecretKey
         sync: false
+      - key: AI__Provider
+        value: Gemini
+      - key: AI__Model
+        sync: false
+      - key: AI__ApiKey
+        sync: false
+      - key: AI__BaseUrl
+        sync: false
+      - key: SERPER_API_KEY
+        sync: false
