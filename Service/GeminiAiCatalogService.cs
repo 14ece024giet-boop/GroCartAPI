@@ -61,9 +61,14 @@ namespace GroCartAPI.Service
 
         private string GetApiKey()
         {
-            return _configuration["Gemini:ApiKey"]
-                ?? Environment.GetEnvironmentVariable("GEMINI_API_KEY")
-                ?? "";
+            var candidates = new[]
+            {
+                _configuration["Gemini:ApiKey"],
+                Environment.GetEnvironmentVariable("Gemini__ApiKey"),
+                Environment.GetEnvironmentVariable("GEMINI_API_KEY"),
+                _configuration["GeminiApiKey"]
+            };
+            return candidates.FirstOrDefault(k => !string.IsNullOrWhiteSpace(k))?.Trim() ?? "";
         }
 
         public async Task<AiProductScanResultDto> AnalyzeProductPhotoAsync(byte[] imageBytes, string mimeType)
