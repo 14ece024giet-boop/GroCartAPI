@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using GroCartAPI.Database;
@@ -10,9 +9,9 @@ using Microsoft.EntityFrameworkCore;
 namespace GroCartAPI.Service
 {
     /// <summary>
-    /// Cloud-reliable studio product image resolver implementing IProductStudioImageService.
-    /// Uses Serper Google Images (gl=in) when configured, OpenFoodFacts, Indian grocery catalogs,
-    /// and strict token-relevance filtering so cloud datacenter scrapes never return random unrelated images.
+    /// Studio product image resolver implementing IProductStudioImageService.
+    /// Searches Master Catalog DB and strictly filtered Bing Image Search (en-IN),
+    /// rejecting logos, watermarks, and unrelated thumbnails.
     /// </summary>
     public sealed class FlexibleProductStudioImageService : IProductStudioImageService
     {
@@ -45,7 +44,6 @@ namespace GroCartAPI.Service
         };
 
         private readonly HttpClient _httpClient;
-        private readonly IConfiguration _configuration;
         private readonly ApplicationDbContext _db;
         private readonly IBlobStorageService _blobStorageService;
         private readonly IWebHostEnvironment _env;
@@ -55,14 +53,12 @@ namespace GroCartAPI.Service
 
         public FlexibleProductStudioImageService(
             HttpClient httpClient,
-            IConfiguration configuration,
             ApplicationDbContext db,
             IBlobStorageService blobStorageService,
             IWebHostEnvironment env,
             ILogger<FlexibleProductStudioImageService> logger)
         {
             _httpClient = httpClient;
-            _configuration = configuration;
             _db = db;
             _blobStorageService = blobStorageService;
             _env = env;
@@ -129,7 +125,7 @@ namespace GroCartAPI.Service
                 }
                 if (webImages.Count > 0 && result.Source == "Uploaded Photo")
                 {
-                    result.Source = HasSerperKey() ? "Serper Google Images (IN)" : "Verified Web Search";
+                    result.Source = "Verified Web Search";
                 }
             }
 
@@ -167,22 +163,7 @@ namespace GroCartAPI.Service
         {
             var queryTokens = ExtractSignificantTokens(query);
             var brandTokens = ExtractSignificantTokens(brandHint);
-            var candidates = new List<ScoredCandidate>();
-
-            // Tier A: Serper.dev Google Images JSON API (works cleanly from Render Singapore datacenter IPs)
-            string? serperKey = GetSerperApiKey();
-            if (!string.IsNullOrWhiteSpace(serperKey))
-            {
-                var serperHits = await SearchSerperImagesAsync(query, serperKey, queryTokens, brandTokens, cancellationToken);
-                candidates.AddRange(serperHits);
-            }
-
-            // Tier B: Bing Image Search fallback ONLY if we still need images AND strictly relevance-checked
-            if (candidates.Count < maxResults)
-            {
-                var bingHits = await SearchBingStrictFallbackAsync(query, queryTokens, brandTokens, cancellationToken);
-                candidates.AddRange(bingHits);
-            }
+            var candidates = await SearchBingStrictFallbackAsync(query, queryTokens, brandTokens, cancellationToken);
 
             var ranked = candidates
                 .Where(c => c.Score >= 3)
@@ -211,70 +192,6 @@ namespace GroCartAPI.Service
             }
 
             return savedUrls;
-        }
-
-        private async Task<List<ScoredCandidate>> SearchSerperImagesAsync(
-            string query,
-            string serperKey,
-            List<string> queryTokens,
-            List<string> brandTokens,
-            CancellationToken cancellationToken)
-        {
-            var results = new List<ScoredCandidate>();
-            try
-            {
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                cts.CancelAfter(TimeSpan.FromSeconds(8));
-
-                var payload = new
-                {
-                    q = $"{query} product pack",
-                    gl = "in",
-                    hl = "en",
-                    num = 10
-                };
-
-                using var req = new HttpRequestMessage(HttpMethod.Post, "https://google.serper.dev/images");
-                req.Headers.Add("X-API-KEY", serperKey);
-                req.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-
-                using var res = await _httpClient.SendAsync(req, cts.Token);
-                if (!res.IsSuccessStatusCode)
-                {
-                    _logger.LogWarning("⚠️ [Serper] Google Images returned HTTP {Status}", (int)res.StatusCode);
-                    return results;
-                }
-
-                string json = await res.Content.ReadAsStringAsync(cts.Token);
-                using var doc = JsonDocument.Parse(json);
-                if (!doc.RootElement.TryGetProperty("images", out var imagesProp) || imagesProp.ValueKind != JsonValueKind.Array)
-                    return results;
-
-                foreach (var img in imagesProp.EnumerateArray())
-                {
-                    string imageUrl = img.TryGetProperty("imageUrl", out var u) ? (u.GetString() ?? "") : "";
-                    string title = img.TryGetProperty("title", out var t) ? (t.GetString() ?? "") : "";
-                    int width = img.TryGetProperty("imageWidth", out var w) && w.TryGetInt32(out int wi) ? wi : 0;
-                    int height = img.TryGetProperty("imageHeight", out var h) && h.TryGetInt32(out int hi) ? hi : 0;
-
-                    if (width > 0 && height > 0 && (width < 150 || height < 150))
-                        continue;
-
-                    int score = ScoreCandidate(imageUrl, title, queryTokens, brandTokens, bonusFromTrustedApi: 2);
-                    if (score > 0)
-                    {
-                        results.Add(new ScoredCandidate(imageUrl, title, "Serper", score));
-                    }
-                }
-
-                _logger.LogInformation("🔍 [Serper] Scored {Count} relevant studio image candidates for '{Query}'", results.Count, query);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning("⚠️ [Serper] Image search notice: {Message}", ex.Message);
-            }
-
-            return results;
         }
 
         private async Task<List<ScoredCandidate>> SearchBingStrictFallbackAsync(
@@ -535,31 +452,6 @@ namespace GroCartAPI.Service
                 .Where(t => t.Length >= 3 && !StopWords.Contains(t) && !t.All(char.IsDigit))
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
-        }
-
-        private bool HasSerperKey() => !string.IsNullOrWhiteSpace(GetSerperApiKey());
-
-        private string? GetSerperApiKey()
-        {
-            var candidates = new[]
-            {
-                _configuration["ImageSearch:SerperApiKey"],
-                _configuration["Serper:ApiKey"],
-                Environment.GetEnvironmentVariable("ImageSearch__SerperApiKey"),
-                Environment.GetEnvironmentVariable("Serper__ApiKey"),
-                Environment.GetEnvironmentVariable("SERPER_API_KEY")
-            };
-
-            foreach (var raw in candidates)
-            {
-                if (string.IsNullOrWhiteSpace(raw)) continue;
-                string trimmed = raw.Trim();
-                if (trimmed.StartsWith("<", StringComparison.Ordinal) ||
-                    trimmed.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase))
-                    continue;
-                return trimmed;
-            }
-            return null;
         }
     }
 }

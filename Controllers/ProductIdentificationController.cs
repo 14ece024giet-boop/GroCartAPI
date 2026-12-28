@@ -33,6 +33,7 @@ namespace GroCartAPI.Controllers
         private readonly IBarcodeValidationService _barcodeValidator;
         private readonly IDualPhotoPackagingService _packagingService;
         private readonly IProductStudioImageService _studioImageService;
+        private readonly IBlobStorageService _blobStorageService;
         private readonly ILogger<ProductIdentificationController> _logger;
 
         public ProductIdentificationController(
@@ -40,12 +41,14 @@ namespace GroCartAPI.Controllers
             IBarcodeValidationService barcodeValidator,
             IDualPhotoPackagingService packagingService,
             IProductStudioImageService studioImageService,
+            IBlobStorageService blobStorageService,
             ILogger<ProductIdentificationController> logger)
         {
             _db = db;
             _barcodeValidator = barcodeValidator;
             _packagingService = packagingService;
             _studioImageService = studioImageService;
+            _blobStorageService = blobStorageService;
             _logger = logger;
         }
 
@@ -486,6 +489,9 @@ namespace GroCartAPI.Controllers
                 asNoTracking: false,
                 cancellationToken);
 
+            string? cachedFrontImageUrl = await CacheExternalImageAsync(request.ImageUrl);
+            string? cachedBackImageUrl = await CacheExternalImageAsync(request.BackImageUrl);
+
             if (existing != null)
             {
                 // Safely fill in missing barcode or missing image without overwriting verified catalog data
@@ -496,9 +502,9 @@ namespace GroCartAPI.Controllers
                     existing.Barcode = cleanBarcode;
                     updated = true;
                 }
-                if (string.IsNullOrWhiteSpace(existing.ImageUrl) && !string.IsNullOrWhiteSpace(request.ImageUrl))
+                if (string.IsNullOrWhiteSpace(existing.ImageUrl) && !string.IsNullOrWhiteSpace(cachedFrontImageUrl))
                 {
-                    existing.ImageUrl = request.ImageUrl;
+                    existing.ImageUrl = cachedFrontImageUrl;
                     updated = true;
                 }
                 if (updated)
@@ -544,8 +550,8 @@ namespace GroCartAPI.Controllers
                 CategoryId = category.Id,
                 UnitSize = string.IsNullOrWhiteSpace(request.UnitSize) ? "1 Unit" : request.UnitSize.Trim(),
                 SuggestedMrp = request.Mrp > 0 ? request.Mrp : null,
-                ImageUrl = request.ImageUrl,
-                BackImageUrl = request.BackImageUrl,
+                ImageUrl = cachedFrontImageUrl,
+                BackImageUrl = cachedBackImageUrl,
                 Description = request.Description,
                 Manufacturer = request.Manufacturer,
                 HsnCode = request.HsnCode,
@@ -581,6 +587,20 @@ namespace GroCartAPI.Controllers
                     master.SuggestedMrp
                 }
             });
+        }
+
+        private async Task<string?> CacheExternalImageAsync(string? url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return null;
+            string trimmed = url.Trim();
+            if (trimmed.StartsWith("http", StringComparison.OrdinalIgnoreCase) &&
+                !trimmed.Contains("cloudinary.com", StringComparison.OrdinalIgnoreCase) &&
+                !trimmed.Contains(".blob.core.windows.net", StringComparison.OrdinalIgnoreCase))
+            {
+                var uploaded = await _blobStorageService.DownloadAndUploadFromUrlAsync(trimmed, "products");
+                if (!string.IsNullOrWhiteSpace(uploaded)) return uploaded;
+            }
+            return trimmed;
         }
 
         /// <summary>
