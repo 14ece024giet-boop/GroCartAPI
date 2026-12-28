@@ -164,9 +164,15 @@ namespace GroCartAPI.Service
             var queryTokens = ExtractSignificantTokens(query);
             var brandTokens = ExtractSignificantTokens(brandHint);
             var candidates = await SearchBingStrictFallbackAsync(query, queryTokens, brandTokens, cancellationToken);
+            if (candidates.Count == 0 && queryTokens.Count > 2)
+            {
+                string shortQuery = string.Join(" ", queryTokens.Take(3));
+                var shortTokens = ExtractSignificantTokens(shortQuery);
+                candidates = await SearchBingStrictFallbackAsync(shortQuery, shortTokens, brandTokens, cancellationToken);
+            }
 
             var ranked = candidates
-                .Where(c => c.Score >= 3)
+                .Where(c => c.Score >= 2)
                 .OrderByDescending(c => c.Score)
                 .GroupBy(c => c.ImageUrl, StringComparer.OrdinalIgnoreCase)
                 .Select(g => g.First())
@@ -240,9 +246,9 @@ namespace GroCartAPI.Service
                         string murl = doc.RootElement.TryGetProperty("murl", out var mProp) ? (mProp.GetString() ?? "") : "";
                         string title = doc.RootElement.TryGetProperty("t", out var tProp) ? (tProp.GetString() ?? "") : "";
 
-                        // Require strict token overlap on Bing so unrelated datacenter thumbnails never pass.
+                        // Require token overlap on Bing so unrelated datacenter thumbnails never pass.
                         int score = ScoreCandidate(murl, title, queryTokens, brandTokens, bonusFromTrustedApi: 0);
-                        if (score >= 4)
+                        if (score >= 2)
                         {
                             results.Add(new ScoredCandidate(murl, title, "Bing", score));
                         }
@@ -290,6 +296,7 @@ namespace GroCartAPI.Service
                 var candidates = await _db.MasterProducts
                     .AsNoTracking()
                     .Where(m => !string.IsNullOrEmpty(m.ImageUrl) && m.Name.ToLower().Contains(primaryToken))
+                    .OrderBy(m => m.Id)
                     .Select(m => new { m.Name, m.ImageUrl })
                     .Take(10)
                     .ToListAsync(cancellationToken);
@@ -400,15 +407,11 @@ namespace GroCartAPI.Service
                 _ => 2
             };
 
-            // For non-API scraped sources (bonus == 0), enforce brand match when brand is known + strict token overlap.
-            if (bonusFromTrustedApi == 0 && (!brandMatched || matchedTokens < requiredMatches))
-                return 0;
-
-            if (matchedTokens == 0)
+            if (matchedTokens < requiredMatches && !(brandMatched && matchedTokens >= 1))
                 return 0;
 
             int score = (matchedTokens * 2) + bonusFromTrustedApi;
-            if (brandMatched && brandTokens.Count > 0) score += 2;
+            if (brandMatched && brandTokens.Count > 0) score += 3;
             if (PreferredIndianRetailDomains.Any(d => imageUrl.Contains(d, StringComparison.OrdinalIgnoreCase)))
                 score += 3;
 
