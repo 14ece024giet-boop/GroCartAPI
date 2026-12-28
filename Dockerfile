@@ -20,4 +20,5 @@ ENV DOTNET_USE_POLLING_FILE_WATCHER=true
 
 COPY --from=build /app/publish .
 COPY wwwroot ./wwwroot
+COPY seed_catalog.sql ./
 ENTRYPOINT ["dotnet", "GroCartAPI.dll"]

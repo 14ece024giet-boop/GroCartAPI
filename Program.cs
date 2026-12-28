@@ -358,6 +358,15 @@ using (var scope = app.Services.CreateScope())
                         }
                     }
                     Console.WriteLine($"[Database] {inserted} catalog items seeded to Supabase successfully!");
+                    foreach (var tbl in new[] { "DeliveryPointAddresses", "Categories", "Brands", "Products" })
+                    {
+                        try
+                        {
+                            await dbContext.Database.ExecuteSqlRawAsync(
+                                $"SELECT setval(pg_get_serial_sequence('\"{tbl}\"', 'Id'), COALESCE((SELECT MAX(\"Id\") FROM \"{tbl}\"), 1), true);");
+                        }
+                        catch { }
+                    }
                 }
             }
         }
